@@ -17,6 +17,10 @@
   "observability": {
     "enabled": true
   },
+  "routes": [
+    { "pattern": "www.needelectro.store", "custom_domain": true },
+    { "pattern": "needelectro.store", "custom_domain": true }
+  ],
   "vars": {
     "CLOUDFLARE_WORKERS": "true",
     "NEXT_PUBLIC_APP_NAME": "NEED ELECTRO",
