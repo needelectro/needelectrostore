@@ -74,7 +74,10 @@ export function middleware(request: NextRequest) {
   const response = NextResponse.next();
 
   // Prevent search engines from indexing internal preview/staging branches
-  if (host.endsWith('.vercel.app') && host !== 'needelectroerp.vercel.app') {
+  if (
+    (host.endsWith('.vercel.app') && host !== 'needelectroerp.vercel.app') ||
+    host.endsWith('.workers.dev')
+  ) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
 

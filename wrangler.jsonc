@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "needelectrostore",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "f6a50c667dc34782b937304f8188b0b8"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "CLOUDFLARE_WORKERS": "true",
+    "NEXT_PUBLIC_APP_NAME": "NEED ELECTRO",
+    "NEXT_PUBLIC_TAGLINE": "Trusted Electrical & Technological Solutions",
+    "NEXT_PUBLIC_CURRENCY_SYMBOL": "৳",
+    "NEXT_PUBLIC_DEFAULT_CURRENCY": "BDT",
+    "STORAGE_BUCKET": "needelectro-storage"
+  }
+}

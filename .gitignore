@@ -34,8 +34,11 @@ scripts/sheet_data/
 # Scratch & debug directories
 scratch/
 
-# Vercel
+# Vercel & Cloudflare
 .vercel
+.open-next/
+.wrangler/
+.dev.vars
 
 # IDE & OS files
 .DS_Store
