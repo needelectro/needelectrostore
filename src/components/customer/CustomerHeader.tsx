@@ -30,7 +30,7 @@ interface SearchResult {
   currentStock: number;
 }
 
-const CATEGORY_NAV_ITEMS: { name: string; href: string; icon: React.ComponentType<{ className?: string }>; badge?: string }[] = [
+const CATEGORY_NAV_ITEMS: { name: string; href: string; icon: React.ComponentType<{ size?: number; className?: string }>; badge?: string }[] = [
   { name: 'All Products', href: '/shop', icon: Layers },
   { name: 'Laptop', href: '/laptops', icon: Laptop },
   { name: 'Desktop Computer', href: '/computers', icon: Tv },
