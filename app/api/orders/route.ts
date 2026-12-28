@@ -1,12 +1,40 @@
 // NEED ELECTRO ERP & Customer Website — Direct Checkout & Orders API
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { withPgClient } from '@/lib/pgDirect';
 import { Prisma } from '@prisma/client';
-import { authenticateRequest, requireAuth, hasPermission } from '@/lib/auth';
+import { authenticateRequest } from '@/lib/auth';
 import { authenticateCustomer } from '@/lib/customerAuth';
 import { createWebsiteOrderSchema } from '@/lib/validations';
 
 export const dynamic = 'force-dynamic';
+
+function mapWebsiteOrderRow(row: any) {
+  return {
+    id: row.id,
+    orderNumber: row.order_number,
+    customerId: row.customer_id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    customerEmail: row.customer_email,
+    deliveryAddress: row.delivery_address,
+    district: row.district,
+    deliveryArea: row.delivery_area,
+    deliveryNotes: row.delivery_notes,
+    paymentMethod: row.payment_method,
+    subtotal: Number(row.subtotal || 0),
+    deliveryCharge: Number(row.delivery_charge || 0),
+    discount: Number(row.discount || 0),
+    total: Number(row.total || 0),
+    orderStatus: row.order_status,
+    paymentStatus: row.payment_status,
+    fulfillmentStatus: row.fulfillment_status,
+    items: Array.isArray(row.items) ? row.items : [],
+    saleInvoiceId: row.sale_invoice_id,
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at),
+  };
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -16,13 +44,19 @@ export async function GET(req: NextRequest) {
 
     // If searching for a specific order by orderNumber & optional phone, allow customer lookup
     if (orderNumber) {
-      const order = await prisma.websiteOrder.findUnique({
-        where: { orderNumber },
+      const orderRow = await withPgClient(async (client) => {
+        const res = await client.query(
+          `SELECT * FROM website_orders WHERE order_number = $1 LIMIT 1`,
+          [orderNumber]
+        );
+        return res.rows[0] || null;
       });
 
-      if (!order) {
+      if (!orderRow) {
         return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
       }
+
+      const order = mapWebsiteOrderRow(orderRow);
 
       // If phone is provided, verify it matches for privacy
       if (phone && order.customerPhone.replace(/\D/g, '') !== phone.replace(/\D/g, '')) {
@@ -41,25 +75,42 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get('status');
     const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '50', 10), 1), 100);
 
-    const where: any = {};
-    if (status && status !== 'ALL') {
-      where.orderStatus = status;
-    }
+    const { orders, count } = await withPgClient(async (client) => {
+      if (status && status !== 'ALL') {
+        const [listRes, countRes] = await Promise.all([
+          client.query(
+            `SELECT * FROM website_orders WHERE order_status = $1 ORDER BY created_at DESC LIMIT $2`,
+            [status, limit]
+          ),
+          client.query(
+            `SELECT COUNT(*)::int AS total FROM website_orders WHERE order_status = $1`,
+            [status]
+          ),
+        ]);
+        return {
+          orders: listRes.rows.map(mapWebsiteOrderRow),
+          count: countRes.rows[0]?.total || 0,
+        };
+      }
 
-    const [orders, count] = await Promise.all([
-      prisma.websiteOrder.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        take: limit,
-      }),
-      prisma.websiteOrder.count({ where }),
-    ]);
-
-    return NextResponse.json({
-      success: true,
-      count,
-      data: orders,
+      const [listRes, countRes] = await Promise.all([
+        client.query(`SELECT * FROM website_orders ORDER BY created_at DESC LIMIT $1`, [limit]),
+        client.query(`SELECT COUNT(*)::int AS total FROM website_orders`),
+      ]);
+      return {
+        orders: listRes.rows.map(mapWebsiteOrderRow),
+        count: countRes.rows[0]?.total || 0,
+      };
     });
+
+    return NextResponse.json(
+      {
+        success: true,
+        count,
+        data: orders,
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (err: any) {
     console.error('Website orders fetch error:', err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

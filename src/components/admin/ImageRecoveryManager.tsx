@@ -91,14 +91,7 @@ export const ImageRecoveryManager: React.FC<ImageRecoveryManagerProps> = ({ onNa
 
   useEffect(() => {
     loadData();
-    // Auto refresh while job is running
-    const interval = setInterval(() => {
-      if (job.status === 'RUNNING') {
-        loadData();
-      }
-    }, 2500);
-    return () => clearInterval(interval);
-  }, [loadData, job.status]);
+  }, [loadData]);
 
   const handleScanCatalog = async () => {
     setActionLoading(true);

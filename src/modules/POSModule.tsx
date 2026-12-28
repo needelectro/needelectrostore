@@ -5,7 +5,7 @@ import { isProductInCategory, SHOWROOM_CATEGORIES } from '../services/categoryMa
 import { 
   ShoppingCart, Search, Plus, Trash2, CreditCard, 
   Printer, UserPlus, Hash, Percent, Tag, Check, X, 
-  Laptop, ShieldCheck, ArrowRight, Zap, RefreshCw, Loader2 
+  Laptop, ShieldCheck, ArrowRight, Zap, RefreshCw, Loader2, Boxes 
 } from 'lucide-react';
 
 interface POSModuleProps {
@@ -30,6 +30,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
   // Product Filter & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [stockOnly, setStockOnly] = useState<boolean>(false);
   const [mobilePosTab, setMobilePosTab] = useState<'catalog' | 'cart'>('catalog');
 
   // Cart
@@ -81,14 +82,19 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
 
   // Categories list
   const categories = ['ALL', ...SHOWROOM_CATEGORIES];
+  const activeProducts = products.filter(p => p.status === 'ACTIVE');
+  const inStockActiveCount = activeProducts.filter(p => Number(p.currentStock) > 0).length;
 
-  // Filtered Products
-  const filteredProducts = products.filter(p => {
+  // Filtered Products (strictly enforce currentStock > 0 when Stock Products is selected)
+  const filteredProducts = activeProducts.filter(p => {
+    if (stockOnly && !(Number(p.currentStock) > 0)) return false;
     const matchesCat = isProductInCategory(p, selectedCategory);
-    const matchesQuery = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         p.sku.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         p.brand.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCat && matchesQuery && p.status === 'ACTIVE';
+    const q = searchQuery.toLowerCase();
+    const matchesQuery = !q ||
+                         p.name.toLowerCase().includes(q) || 
+                         p.sku.toLowerCase().includes(q) || 
+                         p.brand.toLowerCase().includes(q);
+    return matchesCat && matchesQuery;
   });
 
   // Add Product to Cart
@@ -427,16 +433,94 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
             )}
           </div>
 
-          {/* Category Filter Pills */}
+          {/* Category & Stock Availability Filter Pills */}
           <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
-            {categories.map(cat => {
-              const count = cat === 'ALL'
-                ? products.filter(p => p.status === 'ACTIVE').length
-                : products.filter(p => p.status === 'ACTIVE' && isProductInCategory(p, cat)).length;
+            {/* ALL Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setStockOnly(false);
+                setSelectedCategory('ALL');
+              }}
+              style={{
+                padding: '0.35rem 0.75rem',
+                fontSize: '0.75rem',
+                fontWeight: '600',
+                borderRadius: 'var(--radius-full)',
+                border: '1px solid var(--border-color)',
+                background: !stockOnly && selectedCategory === 'ALL' ? 'var(--brand-primary)' : 'var(--bg-card-muted)',
+                color: !stockOnly && selectedCategory === 'ALL' ? '#ffffff' : 'var(--text-secondary)',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                transition: 'all var(--transition-fast)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              <span>ALL</span>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  padding: '1px 5px',
+                  borderRadius: '999px',
+                  background: !stockOnly && selectedCategory === 'ALL' ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.08)',
+                  fontWeight: 700
+                }}
+              >
+                {activeProducts.length}
+              </span>
+            </button>
+
+            {/* Stock Products Button — immediately beside ALL */}
+            <button
+              type="button"
+              onClick={() => {
+                setStockOnly(true);
+                setSelectedCategory('ALL');
+              }}
+              title="Show only products with available stock greater than 0"
+              style={{
+                padding: '0.35rem 0.75rem',
+                fontSize: '0.75rem',
+                fontWeight: '700',
+                borderRadius: 'var(--radius-full)',
+                border: stockOnly ? '1px solid #059669' : '1px solid var(--border-color)',
+                background: stockOnly ? '#059669' : 'var(--bg-card-muted)',
+                color: stockOnly ? '#ffffff' : 'var(--text-secondary)',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                transition: 'all var(--transition-fast)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              <Boxes size={13} />
+              <span>Stock Products</span>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  padding: '1px 5px',
+                  borderRadius: '999px',
+                  background: stockOnly ? 'rgba(255,255,255,0.25)' : 'rgba(16,185,129,0.15)',
+                  color: stockOnly ? '#ffffff' : '#059669',
+                  fontWeight: 700
+                }}
+              >
+                {inStockActiveCount}
+              </span>
+            </button>
+
+            {SHOWROOM_CATEGORIES.map(cat => {
+              const count = activeProducts.filter(
+                p => (!stockOnly || Number(p.currentStock) > 0) && isProductInCategory(p, cat)
+              ).length;
 
               return (
                 <button
                   key={cat}
+                  type="button"
                   onClick={() => setSelectedCategory(cat)}
                   style={{
                     padding: '0.35rem 0.75rem',

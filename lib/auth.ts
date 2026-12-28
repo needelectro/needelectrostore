@@ -1,7 +1,7 @@
 // NEED ELECTRO ERP — Production Enterprise Authentication & RBAC Engine
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from './prisma';
+import { withPgClient } from './pgDirect';
 
 export interface AuthenticatedUser {
   id: string;
@@ -72,86 +72,93 @@ export function extractToken(req: NextRequest): string | null {
 }
 
 /**
- * Authenticate incoming request using Prisma session engine
+ * Authenticate incoming request using lightweight direct PostgreSQL query
+ * (avoids Prisma WASM initialization CPU cost on Cloudflare Workers Free).
  */
 export async function authenticateRequest(req: NextRequest): Promise<AuthenticatedUser | null> {
   const token = extractToken(req);
   if (!token) return null;
 
   try {
-    const session = await prisma.session.findUnique({
-      where: { token, isRevoked: false },
-      include: {
-        user: {
-          include: {
-            roleRel: true,
-          },
-        },
-      },
-    });
+    return await withPgClient(async (client) => {
+      const res = await client.query(
+        `
+        SELECT
+          s.id AS session_id,
+          s.token AS session_token,
+          s.expires_at AS session_expires_at,
+          u.id AS user_id,
+          u.name AS user_name,
+          u.email AS user_email,
+          u.username AS user_username,
+          u.role AS user_role,
+          u.role_id AS user_role_id,
+          u.branch_id AS user_branch_id,
+          u.primary_branch_id AS user_primary_branch_id,
+          u.allowed_branch_ids AS user_allowed_branch_ids,
+          u.status AS user_status,
+          u.active AS user_active,
+          u.phone AS user_phone,
+          COALESCE(r_id.id, r_code.id) AS resolved_role_id,
+          COALESCE(r_id.permissions, r_code.permissions) AS role_permissions
+        FROM sessions s
+        INNER JOIN users u ON u.id = s.user_id
+        LEFT JOIN roles r_id ON r_id.id = u.role_id
+        LEFT JOIN roles r_code ON u.role_id IS NULL AND r_code.code = u.role
+        WHERE s.token = $1 AND s.is_revoked = false
+        LIMIT 1
+        `,
+        [token]
+      );
 
-    if (!session || !session.user) return null;
+      const row = res.rows[0];
+      if (!row) return null;
 
-    // Check expiration
-    if (session.expiresAt.getTime() < Date.now()) {
-      await prisma.session.update({
-        where: { id: session.id },
-        data: { isRevoked: true },
-      });
-      return null;
-    }
-
-    // Check user account status
-    if (session.user.status !== 'ACTIVE' || !session.user.active) {
-      return null;
-    }
-
-    // Update last active in background
-    prisma.session
-      .update({
-        where: { id: session.id },
-        data: { lastActiveAt: new Date() },
-      })
-      .catch(() => {});
-
-    // Parse role permissions with fallback to role by code if roleRel is not linked
-    let permissions: string[] = [];
-    let roleObj = session.user.roleRel;
-    if (!roleObj && session.user.role) {
-      roleObj = await prisma.role.findFirst({
-        where: { code: session.user.role },
-      });
-    }
-
-    if (roleObj?.permissions) {
-      const raw = roleObj.permissions;
-      permissions = Array.isArray(raw) ? (raw as string[]) : [];
-    }
-
-    // Parse allowed branches
-    let allowedBranches: string[] = session.user.branchId ? [session.user.branchId] : [];
-    if (session.user.allowedBranchIds) {
-      const raw = session.user.allowedBranchIds;
-      if (Array.isArray(raw)) {
-        allowedBranches = raw as string[];
+      // Check expiration
+      const expiresAt = new Date(row.session_expires_at);
+      if (expiresAt.getTime() < Date.now()) {
+        await client.query(`UPDATE sessions SET is_revoked = true WHERE id = $1`, [row.session_id]);
+        return null;
       }
-    }
 
-    return {
-      id: session.user.id,
-      name: session.user.name,
-      email: session.user.email,
-      username: session.user.username,
-      role: session.user.role,
-      roleId: session.user.roleId || roleObj?.id || null,
-      branchId: session.user.branchId || '',
-      primaryBranchId: session.user.primaryBranchId || session.user.branchId || '',
-      allowedBranchIds: allowedBranches,
-      status: session.user.status,
-      phone: session.user.phone,
-      permissions,
-      token: session.token,
-    };
+      // Check user account status
+      if (row.user_status !== 'ACTIVE' || !row.user_active) {
+        return null;
+      }
+
+      // Parse role permissions
+      let permissions: string[] = [];
+      if (Array.isArray(row.role_permissions)) {
+        permissions = row.role_permissions as string[];
+      } else if (typeof row.role_permissions === 'string') {
+        try {
+          const parsed = JSON.parse(row.role_permissions);
+          if (Array.isArray(parsed)) permissions = parsed;
+        } catch {}
+      }
+
+      // Parse allowed branches
+      let allowedBranches: string[] = row.user_branch_id ? [row.user_branch_id] : [];
+      if (Array.isArray(row.user_allowed_branch_ids)) {
+        allowedBranches = row.user_allowed_branch_ids as string[];
+      }
+
+      return {
+        id: row.user_id,
+        name: row.user_name,
+        email: row.user_email,
+        username: row.user_username,
+        role: row.user_role,
+        roleId: row.user_role_id || row.resolved_role_id || null,
+        branchId: row.user_branch_id || '',
+        primaryBranchId: row.user_primary_branch_id || row.user_branch_id || '',
+        allowedBranchIds: allowedBranches,
+        status: row.user_status,
+        phone: row.user_phone,
+        permissions,
+        token: row.session_token,
+      };
+    });
   } catch (error) {
     console.error('Error authenticating request:', error);
     return null;

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { authenticateRequest } from '@/lib/auth';
-import { syncStoredBalancesWithLedger, parseInvestmentMetadata } from '@/lib/accounting';
+import { parseInvestmentMetadata } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,14 +128,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Authenticated staff: ensure financial account balances match ledger entries
-    try {
-      await syncStoredBalancesWithLedger();
-    } catch (e: any) {
-      console.warn('Sync balances during bootstrap warning:', e.message);
-    }
-
-    // 1. Settings & Configs
+    // 1. Settings & Configs (stored balances are already kept in sync atomically by mutations)
     const [
       settings,
       posSettings,

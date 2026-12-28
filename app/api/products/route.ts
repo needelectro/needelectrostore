@@ -19,8 +19,12 @@ export async function GET(req: NextRequest) {
   const category = searchParams.get('category');
   const brand = searchParams.get('brand');
   const query = searchParams.get('query');
+  const inStockOnly = searchParams.get('inStockOnly') === 'true' || searchParams.get('stock') === 'in_stock';
 
   const andClauses: any[] = [];
+  if (inStockOnly) {
+    andClauses.push({ currentStock: { gt: 0 } });
+  }
   if (category && category.toUpperCase() !== 'ALL') {
     const resolved = resolveOfficialCategory(category);
     if (resolved) {

@@ -24,11 +24,31 @@ export const PurchaseModule: React.FC<PurchaseModuleProps> = ({ onNavigate }) =>
   const [supplierId, setSupplierId] = useState<string>(suppliers[0]?.id || '');
   const [branchId, setBranchId] = useState<string>(selectedBranch.id);
   const [items, setItems] = useState<{ productId: string; quantity: number; costPrice: number; serials: string }[]>([
-    { productId: products[0]?.id || '', quantity: 2, costPrice: products[0]?.costPrice || 35000, serials: '' }
+    { productId: products[0]?.id || '', quantity: 1, costPrice: Number(products[0]?.costPrice || 0), serials: '' }
   ]);
-  const [paidAmount, setPaidAmount] = useState<number>(50000);
-  const [paymentMethod, setPaymentMethod] = useState<string>('Bank Transfer');
+  const [paidAmount, setPaidAmount] = useState<number>(0);
+  const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
   const [notes, setNotes] = useState<string>('');
+
+  const handleOpenCreateModal = () => {
+    const firstSupId = suppliers[0]?.id || '';
+    const firstProd = products[0];
+    const initialCost = Number(firstProd?.costPrice || firstProd?.purchasePrice || 0);
+    setSupplierId(firstSupId);
+    setBranchId(selectedBranch?.id || branches[0]?.id || '');
+    setItems([
+      {
+        productId: firstProd?.id || '',
+        quantity: 1,
+        costPrice: initialCost,
+        serials: '',
+      },
+    ]);
+    setPaidAmount(initialCost);
+    setPaymentMethod('Cash');
+    setNotes('');
+    setShowCreateModal(true);
+  };
 
   // Form State: Supplier Payment
   const [paySupplierId, setPaySupplierId] = useState<string>(suppliers[0]?.id || '');
@@ -39,7 +59,16 @@ export const PurchaseModule: React.FC<PurchaseModuleProps> = ({ onNavigate }) =>
   const [payNotes, setPayNotes] = useState<string>('');
 
   const handleAddItemRow = () => {
-    setItems([...items, { productId: products[0]?.id || '', quantity: 1, costPrice: 35000, serials: '' }]);
+    const fallbackProd = products[0];
+    setItems([
+      ...items,
+      {
+        productId: fallbackProd?.id || '',
+        quantity: 1,
+        costPrice: Number(fallbackProd?.costPrice || fallbackProd?.purchasePrice || 0),
+        serials: '',
+      },
+    ]);
   };
 
   const handleRemoveItemRow = (index: number) => {
@@ -89,17 +118,24 @@ export const PurchaseModule: React.FC<PurchaseModuleProps> = ({ onNavigate }) =>
       return;
     }
 
+    const effectiveSupplierId = supplierId || suppliers[0]?.id || '';
+    if (!effectiveSupplierId) {
+      alert('Please select a supplier first.');
+      return;
+    }
+
     // Process serials
     let formattedItems;
     try {
       formattedItems = items.map(item => {
-        const prod = products.find(p => p.id === item.productId);
+        const effectiveProdId = item.productId || products[0]?.id || '';
+        const prod = products.find(p => p.id === effectiveProdId);
         const serialArr = item.serials ? item.serials.split(',').map(s => s.trim()).filter(Boolean) : [];
         return {
-          productId: item.productId,
+          productId: effectiveProdId,
           productName: prod?.name || '',
-          quantity: item.quantity,
-          costPrice: item.costPrice,
+          quantity: Math.max(1, Number(item.quantity) || 1),
+          costPrice: Math.max(0, Number(item.costPrice) || 0),
           serials: serialArr,
           serialNumbers: serialArr
         };
@@ -111,17 +147,18 @@ export const PurchaseModule: React.FC<PurchaseModuleProps> = ({ onNavigate }) =>
 
     setIsSubmittingPurchase(true);
     try {
-      const supplier = suppliers.find(s => s.id === supplierId);
+      const supplier = suppliers.find(s => s.id === effectiveSupplierId);
       const totalCost = calculateTotalCost();
+      const clampedPaid = Math.min(totalCost, Math.max(0, Number(paidAmount) || 0));
       const res = await createPurchase({
-        supplierId,
-        supplierName: supplier?.name || '',
-        branchId,
+        supplierId: effectiveSupplierId,
+        supplierName: supplier?.company || supplier?.name || '',
+        branchId: branchId || selectedBranch.id,
         items: formattedItems,
         subtotal: totalCost,
         total: totalCost,
-        paidAmount,
-        dueAmount: Math.max(0, totalCost - paidAmount),
+        paidAmount: clampedPaid,
+        dueAmount: Math.max(0, totalCost - clampedPaid),
         paymentMethod,
         notes
       });
@@ -166,7 +203,7 @@ export const PurchaseModule: React.FC<PurchaseModuleProps> = ({ onNavigate }) =>
           <button className="btn btn-secondary btn-sm" onClick={() => setShowPayModal(true)}>
             <DollarSign size={16} /> Record Supplier Payment
           </button>
-          <button className="btn btn-primary btn-sm" onClick={() => setShowCreateModal(true)}>
+          <button className="btn btn-primary btn-sm" onClick={handleOpenCreateModal}>
             <Plus size={16} /> New Stock Inflow (PO)
           </button>
         </div>
@@ -425,10 +462,30 @@ export const PurchaseModule: React.FC<PurchaseModuleProps> = ({ onNavigate }) =>
                     <label className="form-label">Paid to Supplier (৳)</label>
                     <input
                       type="number"
+                      min="0"
+                      max={calculateTotalCost()}
                       className="form-input"
                       value={paidAmount}
-                      onChange={e => setPaidAmount(Number(e.target.value) || 0)}
+                      onChange={e => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
                     />
+                    <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.35rem' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ fontSize: '0.7rem', padding: '2px 8px' }}
+                        onClick={() => setPaidAmount(calculateTotalCost())}
+                      >
+                        Full Paid
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ fontSize: '0.7rem', padding: '2px 8px' }}
+                        onClick={() => setPaidAmount(0)}
+                      >
+                        Full Due (৳0)
+                      </button>
+                    </div>
                   </div>
 
                   <div className="form-group">
@@ -438,9 +495,12 @@ export const PurchaseModule: React.FC<PurchaseModuleProps> = ({ onNavigate }) =>
                       value={paymentMethod}
                       onChange={e => setPaymentMethod(e.target.value)}
                     >
-                      <option value="Bank Transfer">Bank Transfer / Cheque</option>
                       <option value="Cash">Cash</option>
-                      <option value="bKash">bKash Corporate</option>
+                      <option value="Bank Transfer">Bank Transfer / Cheque</option>
+                      <option value="bKash">bKash</option>
+                      <option value="Nagad">Nagad</option>
+                      <option value="Rocket">Rocket</option>
+                      <option value="Card">Card</option>
                     </select>
                   </div>
                 </div>

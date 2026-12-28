@@ -1,8 +1,7 @@
-// NEED ELECTRO — Production Progressive Web App Service Worker (v3.3)
-const CACHE_NAME = 'need-electro-pwa-v3.3';
+// NEED ELECTRO — Production Progressive Web App Service Worker (v3.4)
+const CACHE_NAME = 'need-electro-pwa-v3.4';
 
 const PRECACHE_ASSETS = [
-  '/',
   '/offline',
   '/manifest.json',
   '/logo-icon.png',
@@ -86,7 +85,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Static Images & Fonts: Stale-While-Revalidate
+  // 4. Static Images & Fonts: Cache-First (no background revalidation fetches)
   if (
     url.hostname === 'fonts.googleapis.com' ||
     url.hostname === 'fonts.gstatic.com' ||
@@ -99,19 +98,16 @@ self.addEventListener('fetch', (event) => {
   ) {
     event.respondWith(
       caches.match(event.request).then((cachedResponse) => {
-        const fetchPromise = fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const responseToCache = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, responseToCache);
-              });
-            }
-            return networkResponse;
-          })
-          .catch(() => cachedResponse);
-
-        return cachedResponse || fetchPromise;
+        if (cachedResponse) return cachedResponse;
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        });
       })
     );
   }

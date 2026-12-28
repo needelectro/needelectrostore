@@ -204,7 +204,6 @@ export function trackProductShare(data: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: payload,
-      keepalive: true,
     }).catch(() => {
       // Fire-and-forget: do not interrupt user experience if analytics fails
     });

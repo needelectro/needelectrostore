@@ -8,7 +8,7 @@ import {
   Tag, Layers, Hash, Check, X, ShieldAlert, Trash2,
   UploadCloud, Image as ImageIcon, Link as LinkIcon, Star,
   Eye, EyeOff, Loader2, Sparkles, CheckCircle2,
-  FileText, Clipboard, ChevronDown, ChevronUp
+  FileText, Clipboard, ChevronDown, ChevronUp, Boxes
 } from 'lucide-react';
 
 interface ProductsModuleProps {
@@ -20,6 +20,7 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
   const { products, createProduct, updateProduct, deleteProduct, suppliers, serials, setActiveBarcodeToPrint, currentUser } = useERP();
   const [searchQuery, setSearchQuery] = useState(() => initialProductId || '');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [stockOnly, setStockOnly] = useState<boolean>(false);
   const [supplierFilter, setSupplierFilter] = useState('ALL');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(() => {
@@ -167,12 +168,16 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
     'Electrical Products', 'Cables', 'Chargers', 'Adapters', 'Other Gadgets'
   ];
 
+  const inStockCount = products.filter(p => Number(p.currentStock) > 0).length;
+
   const filteredProducts = products.filter(p => {
+    if (stockOnly && !(Number(p.currentStock) > 0)) return false;
     const matchesCat = isProductInCategory(p, categoryFilter);
     const matchesSup = supplierFilter === 'ALL' || p.supplierId === supplierFilter;
     const q = searchQuery.toLowerCase();
     const sup = suppliers.find(s => s.id === p.supplierId);
-    const matchesQuery = p.name.toLowerCase().includes(q) || 
+    const matchesQuery = !q ||
+                         p.name.toLowerCase().includes(q) || 
                          p.sku.toLowerCase().includes(q) || 
                          p.brand.toLowerCase().includes(q) ||
                          (sup && (sup.name.toLowerCase().includes(q) || (sup.company && sup.company.toLowerCase().includes(q))));
@@ -363,14 +368,79 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
           </div>
 
           <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '4px' }}>
-            {['ALL', ...SHOWROOM_CATEGORIES].map(c => {
-              const count = c === 'ALL'
-                ? products.length
-                : products.filter(p => isProductInCategory(p, c)).length;
+            {/* ALL Button */}
+            <button
+              type="button"
+              className={`btn btn-sm ${!stockOnly && categoryFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => {
+                setStockOnly(false);
+                setCategoryFilter('ALL');
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                whiteSpace: 'nowrap',
+                fontWeight: !stockOnly && categoryFilter === 'ALL' ? 700 : 500
+              }}
+            >
+              <span>All</span>
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  padding: '1px 5px',
+                  borderRadius: '999px',
+                  background: !stockOnly && categoryFilter === 'ALL' ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.08)',
+                  fontWeight: 700
+                }}
+              >
+                {products.length}
+              </span>
+            </button>
+
+            {/* Stock Products Button — immediately beside All */}
+            <button
+              type="button"
+              className={`btn btn-sm ${stockOnly ? 'btn-success' : 'btn-secondary'}`}
+              onClick={() => {
+                setStockOnly(true);
+                setCategoryFilter('ALL');
+              }}
+              title="Show only products with available stock greater than 0"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                whiteSpace: 'nowrap',
+                fontWeight: 700,
+                ...(stockOnly ? { background: '#059669', borderColor: '#059669', color: '#ffffff' } : {})
+              }}
+            >
+              <Boxes size={14} />
+              <span>Stock Products</span>
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  padding: '1px 5px',
+                  borderRadius: '999px',
+                  background: stockOnly ? 'rgba(255,255,255,0.28)' : 'rgba(16,185,129,0.16)',
+                  color: stockOnly ? '#ffffff' : '#059669',
+                  fontWeight: 700
+                }}
+              >
+                {inStockCount}
+              </span>
+            </button>
+
+            {SHOWROOM_CATEGORIES.map(c => {
+              const count = products.filter(
+                p => (!stockOnly || Number(p.currentStock) > 0) && isProductInCategory(p, c)
+              ).length;
 
               return (
                 <button
                   key={c}
+                  type="button"
                   className={`btn btn-sm ${categoryFilter === c ? 'btn-primary' : 'btn-secondary'}`}
                   onClick={() => setCategoryFilter(c)}
                   style={{
