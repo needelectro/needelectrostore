@@ -24,9 +24,9 @@ export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   return generateSeoMetadata({
-    title: 'Computer & Laptop Shop in Moulvibazar | NEED ELECTRO',
+    title: 'NEED ELECTRO Moulvibazar | Computer, Laptop, CCTV & Electrical Shop',
     description:
-      'Computer & laptop shop in Moulvibazar at Central Road, NEED ELECTRO Building. Buy HP, Dell & Lenovo laptops, desktop PCs & accessories with warranty.',
+      'Visit NEED ELECTRO at MR Plaza, Shop No 4, Kusumbag, Madhubazar, Moulvibazar, Bangladesh for laptops, desktop PCs, CCTV cameras, routers, electrical services, and software solutions.',
     path: '/moulvibazar',
     keywords: [
       'Computer shop in Moulvibazar',
@@ -99,25 +99,56 @@ export default async function MoulvibazarPage() {
 
   const faqs = [
     {
-      question: 'Where is NEED ELECTRO computer and laptop shop located in Moulvibazar?',
+      question: 'Where can I buy a laptop in Moulvibazar?',
       answer:
-        'Our showroom is located at Central Road, NEED ELECTRO Building, Moulvibazar 3200, Sylhet Division, Bangladesh. You can call +880 1733-983752 or visit Saturday to Thursday from 9:30 AM to 9:30 PM (Friday closed).',
+        'You can buy genuine new and verified used laptops at NEED ELECTRO, located at MR Plaza, Shop No 4, Kusumbag, Madhubazar, Moulvibazar, Bangladesh, or order online at www.needelectro.store.',
     },
     {
-      question: 'What laptops and desktop PCs can I buy at NEED ELECTRO Moulvibazar?',
+      question: 'Where is NEED ELECTRO located?',
       answer:
-        'We stock genuine HP EliteBook and ProBook, Dell Latitude, Lenovo ThinkPad, Apple MacBook, ASUS, and MSI laptops, plus custom Intel Core and AMD Ryzen desktop PCs, HD monitors, NVMe SSDs, RAM, and computer accessories.',
+        'Our physical showroom is located at MR Plaza, Shop No 4, Kusumbag, Madhubazar, Moulvibazar, Bangladesh. Call +880 1733-983752 for directions or product availability.',
     },
     {
-      question: 'What warranty and replacement guarantee do you offer on laptops?',
+      question: 'What laptop brands are available at NEED ELECTRO?',
       answer:
-        'Every laptop supplied by NEED ELECTRO includes a 7-day instant replacement guarantee and up to 2 years of free service warranty handled directly at our Moulvibazar servicing lab after 24-point hardware diagnostics.',
+        'We stock HP (EliteBook, ProBook), Dell (Latitude, Inspiron), Lenovo (ThinkPad, IdeaPad), Microsoft Surface, ASUS, and Apple MacBook laptops with verified specifications and warranty.',
     },
     {
-      question: 'Do you offer laptop and computer servicing or SSD/RAM upgrades in Moulvibazar?',
+      question: 'Does NEED ELECTRO sell used laptops?',
       answer:
-        'Yes. Our Moulvibazar servicing lab handles NVMe SSD and DDR4/DDR5 RAM upgrades, thermal paste renewal, screen and keyboard replacement, OS optimization, and chip-level laptop and desktop PC repairs.',
+        'Yes. Alongside brand-new laptops, NEED ELECTRO offers quality-tested business-grade used laptops inspected at our Moulvibazar showroom with transparent condition details and warranty support.',
     },
+    {
+      question: 'Can I buy laptops on EMI?',
+      answer:
+        'Installment (EMI) financing is available on eligible laptops through showroom verification at MR Plaza, Shop No 4, Kusumbag, Madhubazar, Moulvibazar. Exact terms and monthly installments are shared transparently before confirmation.',
+    },
+    {
+      question: 'Where can I buy CCTV cameras in Moulvibazar?',
+      answer:
+        'NEED ELECTRO supplies genuine Hikvision, Dahua, and EZVIZ HD/IP CCTV cameras, DVRs, NVRs, and surveillance accessories from our Moulvibazar showroom.',
+    },
+    {
+      question: 'Does NEED ELECTRO provide CCTV installation?',
+      answer:
+        'Yes. Our technical team provides professional CCTV camera mounting, cabling, DVR/NVR setup, and mobile live-view configuration across Moulvibazar Sadar, Sreemangal, Kamalganj, Rajnagar, Kulaura, Barlekha, and Juri.',
+    },
+    {
+      question: 'Does NEED ELECTRO provide electrical services?',
+      answer:
+        'Yes. We provide verified residential and commercial electrical installation, house wiring, distribution board setup, IPS/inverter setup, and electrical maintenance in Moulvibazar and surrounding Sylhet division service areas.',
+    },
+    {
+      question: 'Does NEED ELECTRO develop websites and software?',
+      answer:
+        'Yes. NEED ELECTRO provides custom website development, web applications, ERP software, POS software, and IT support for businesses in Moulvibazar and across Bangladesh.',
+    },
+    {
+      question: 'Does NEED ELECTRO provide networking solutions?',
+      answer:
+        'Yes. We supply Wi-Fi routers, gigabit switches, and structured cabling, and provide home and office network setup in Moulvibazar.',
+    },
+  ];
     {
       question: 'Do you provide delivery across Moulvibazar Sadar and nearby upazilas?',
       answer:

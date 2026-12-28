@@ -27,9 +27,9 @@ export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   return generateSeoMetadata({
-    title: 'Computer & Laptop Shop in Moulvibazar | NEED ELECTRO',
+    title: 'NEED ELECTRO | Laptop, Computer, CCTV & Electrical Solutions in Moulvibazar',
     description:
-      'Computer and laptop shop in Moulvibazar. Buy genuine HP, Dell, and Lenovo laptops, desktop PCs, monitors, and accessories with warranty at NEED ELECTRO.',
+      'Discover NEED ELECTRO in Moulvibazar for laptops, desktop computers, CCTV cameras, networking products, electrical solutions, software development and modern technology products.',
     path: '/',
     ogImage: DEFAULT_OG_IMAGE,
     keywords: [
