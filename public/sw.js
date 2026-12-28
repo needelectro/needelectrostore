@@ -1,5 +1,5 @@
-// NEED ELECTRO — Production Progressive Web App Service Worker (v3.2)
-const CACHE_NAME = 'need-electro-pwa-v3.2';
+// NEED ELECTRO — Production Progressive Web App Service Worker (v3.3)
+const CACHE_NAME = 'need-electro-pwa-v3.3';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -36,13 +36,20 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // 1. NEVER cache /api routes, /admin portal, checkout endpoints, or non-GET requests (Strict Live Network)
+  // 1. NEVER cache /api routes, /admin ERP, /customer portal, checkout, cart, or non-GET requests (Strict Live Network)
   if (
     url.pathname.startsWith('/api') ||
     url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/customer') ||
     url.pathname.startsWith('/checkout') ||
     url.pathname.startsWith('/cart') ||
     event.request.method !== 'GET'

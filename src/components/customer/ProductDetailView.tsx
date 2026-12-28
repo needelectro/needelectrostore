@@ -379,6 +379,34 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         </div>
       </div>
 
+      {/* Sticky Mobile Purchase Bar (One-Handed Add to Cart & Buy Now) */}
+      <div className="fixed bottom-[calc(3.85rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 md:hidden bg-white/95 backdrop-blur-xl border-t border-slate-200 px-3 py-2 shadow-[0_-4px_16px_rgba(0,43,91,0.08)]">
+        <div className="flex items-center gap-2 max-w-lg mx-auto">
+          <div className="min-w-0 pr-1">
+            <div className="text-[10px] font-semibold text-slate-500 leading-none">Price</div>
+            <div className="text-sm font-black text-[#002B5B] leading-tight truncate">
+              ৳{product.retailPrice.toLocaleString()}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            className="flex-1 min-h-[44px] px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 active:scale-95 transition"
+          >
+            {added ? <Check size={15} /> : <ShoppingBag size={15} />}
+            <span>{added ? 'Added' : 'Add to Cart'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleBuyNow}
+            className="flex-1 min-h-[44px] px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-[#008CFF] text-white shadow-xs active:scale-95 transition"
+          >
+            <Truck size={15} />
+            <span>{isInStock ? 'Buy Now' : 'Order Now'}</span>
+          </button>
+        </div>
+      </div>
+
       {/* Product Share Modal */}
       <ProductShareModal
         isOpen={isShareOpen}

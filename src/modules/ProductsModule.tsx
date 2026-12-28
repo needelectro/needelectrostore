@@ -947,7 +947,7 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
                       <input
                         type="file"
                         id="product-image-file-input"
-                        accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                        accept="image/*"
                         style={{ display: 'none' }}
                         onChange={handleFileUpload}
                         disabled={isUploadingImage}

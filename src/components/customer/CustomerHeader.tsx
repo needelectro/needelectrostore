@@ -624,6 +624,7 @@ export const CustomerHeader: React.FC = () => {
               <Link
                 key={`${item.name}-${idx}`}
                 href={item.href}
+                prefetch={false}
                 aria-hidden={isClone || undefined}
                 tabIndex={isClone ? -1 : undefined}
                 onFocus={() => { isNavPaused.current = true; }}

@@ -1,18 +1,32 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, LayoutGrid, ShoppingBag, PackageSearch, User } from 'lucide-react';
-import { useCart } from '@/src/services/cartContext';
+import {
+  Home,
+  LayoutGrid,
+  ShoppingBag,
+  PackageSearch,
+  User,
+  X,
+  ChevronRight,
+  Layers,
+} from 'lucide-react';
+import { OFFICIAL_CATEGORIES } from '@/lib/officialCategories';
 import { useLanguage } from '@/src/services/languageContext';
 import { useCustomerAuth } from '@/src/services/customerAuthContext';
 
 export const MobileBottomNav: React.FC = () => {
   const pathname = usePathname();
-  const { openCart, totalItems } = useCart();
   const { customer } = useCustomerAuth();
-  const { t, formatNumber, isBangla } = useLanguage();
+  const { t, isBangla } = useLanguage();
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+
+  // Close category bottom sheet on route change
+  useEffect(() => {
+    setCategoriesOpen(false);
+  }, [pathname]);
 
   // Do not render on staff ERP routes or when print modal is active
   if (
@@ -23,192 +37,276 @@ export const MobileBottomNav: React.FC = () => {
   }
 
   const isHome = pathname === '/';
-  const isProducts =
+  const isShop =
     pathname === '/shop' ||
     pathname?.startsWith('/shop') ||
-    pathname?.startsWith('/product') ||
-    pathname?.startsWith('/laptops') ||
-    pathname?.startsWith('/computers') ||
-    pathname?.startsWith('/cctv') ||
-    pathname?.startsWith('/electrical-products') ||
-    pathname?.startsWith('/computer-accessories') ||
-    pathname?.startsWith('/networking') ||
-    pathname?.startsWith('/smart-devices');
-  const isTrack = pathname?.startsWith('/track-order');
+    pathname?.startsWith('/product');
+  const isOrders = pathname?.startsWith('/track-order') || pathname?.startsWith('/order-confirmation');
   const isAccount = pathname?.startsWith('/customer');
 
   return (
-    <nav
-      aria-label="Mobile Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 md:hidden no-print print:hidden bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-[0_-6px_25px_rgba(0,43,91,0.06)] pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5 transition-all duration-300"
-    >
-      {/* Top Futuristic Brand Beam Edge */}
-      <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#008CFF]/40 to-transparent pointer-events-none" />
-
-      <div className="grid grid-cols-5 h-14 items-center max-w-lg mx-auto px-1.5">
-        {/* 1. Home Button */}
-        <Link
-          href="/"
-          aria-label={t('nav.home', 'Home')}
-          className="flex items-center justify-center h-full w-full focus:outline-none"
+    <>
+      {/* Touch-Friendly 24 Official Categories Bottom Sheet */}
+      {categoriesOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-[#002B5B]/50 backdrop-blur-xs"
+          onClick={() => setCategoriesOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Browse Product Categories"
         >
-          <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
-            <div
-              className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
-                isHome
-                  ? 'bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 shadow-xs'
-                  : 'text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              <Home
-                className={`w-[19px] h-[19px] transition-transform duration-300 ${
-                  isHome ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8] group-hover:scale-105'
-                }`}
-              />
-            </div>
-            <span
-              className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center transition-colors duration-200 ${
-                isHome ? 'font-bold text-[#008CFF]' : 'font-medium text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              {isBangla ? 'হোম' : 'Home'}
-            </span>
-            {isHome && (
-              <span className="absolute -bottom-1 w-5 h-0.5 rounded-full bg-[#008CFF]" />
-            )}
-          </div>
-        </Link>
-
-        {/* 2. Products Button (Replaced from Categories) */}
-        <Link
-          href="/shop"
-          aria-label={isBangla ? 'পণ্য' : 'Products'}
-          className="flex items-center justify-center h-full w-full focus:outline-none"
-        >
-          <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
-            <div
-              className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
-                isProducts
-                  ? 'bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 shadow-xs'
-                  : 'text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              <LayoutGrid
-                className={`w-[19px] h-[19px] transition-transform duration-300 ${
-                  isProducts ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8] group-hover:scale-105'
-                }`}
-              />
-            </div>
-            <span
-              className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center transition-colors duration-200 ${
-                isProducts ? 'font-bold text-[#008CFF]' : 'font-medium text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              {isBangla ? 'পণ্য' : 'Products'}
-            </span>
-            {isProducts && (
-              <span className="absolute -bottom-1 w-5 h-0.5 rounded-full bg-[#008CFF]" />
-            )}
-          </div>
-        </Link>
-
-        {/* 3. Cart Drawer Trigger */}
-        <button
-          type="button"
-          onClick={openCart}
-          aria-label={t('nav.cart', 'Cart')}
-          className="flex items-center justify-center h-full w-full focus:outline-none"
-        >
-          <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
-            <div className="relative w-11 h-7 rounded-full flex items-center justify-center text-slate-500 group-hover:text-[#008CFF] transition-all duration-300">
-              <ShoppingBag className="w-[19px] h-[19px] stroke-[1.8] group-hover:scale-105 transition-transform" />
-              {totalItems > 0 && (
-                <span className="absolute -top-1 -right-0.5 bg-[#008CFF] text-white text-[9px] font-black min-w-[17px] h-[17px] px-1 rounded-full flex items-center justify-center shadow-xs border border-white">
-                  {formatNumber(totalItems)}
+          <div
+            className="bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 max-h-[82dvh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drag Handle + Header */}
+            <div className="px-4 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-[#F4F6F8] to-white">
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-xl bg-[#EAF4FF] text-[#008CFF] flex items-center justify-center">
+                  <LayoutGrid size={17} />
                 </span>
-              )}
-            </div>
-            <span className="text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center font-medium text-slate-500 group-hover:text-[#008CFF] transition-colors duration-200">
-              {isBangla ? 'কার্ট' : 'Cart'}
-            </span>
-          </div>
-        </button>
-
-        {/* 4. Track Order */}
-        <Link
-          href="/track-order"
-          aria-label={isBangla ? 'ট্র্যাক' : 'Track Order'}
-          className="flex items-center justify-center h-full w-full focus:outline-none"
-        >
-          <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
-            <div
-              className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
-                isTrack
-                  ? 'bg-emerald-50 text-emerald-600 border border-emerald-300 shadow-xs'
-                  : 'text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              <PackageSearch
-                className={`w-[19px] h-[19px] transition-transform duration-300 ${
-                  isTrack ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8] group-hover:scale-105'
-                }`}
-              />
-            </div>
-            <span
-              className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center transition-colors duration-200 ${
-                isTrack ? 'font-bold text-emerald-600' : 'font-medium text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              {isBangla ? 'ট্র্যাক' : 'Track Order'}
-            </span>
-            {isTrack && (
-              <span className="absolute -bottom-1 w-5 h-0.5 rounded-full bg-emerald-500" />
-            )}
-          </div>
-        </Link>
-
-        {/* 5. Customer Account / Login */}
-        <Link
-          href={customer ? '/customer/dashboard' : '/customer/login'}
-          aria-label={customer ? 'Account' : 'Login'}
-          className="flex items-center justify-center h-full w-full focus:outline-none"
-        >
-          <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
-            <div
-              className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
-                isAccount
-                  ? 'bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 shadow-xs'
-                  : 'text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              {customer ? (
-                <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-[#008CFF] to-sky-400 flex items-center justify-center text-[10px] text-white font-black shadow-xs ring-1 ring-white">
-                  {customer.name.charAt(0).toUpperCase()}
+                <div>
+                  <h2 className="text-sm font-black text-[#002B5B] leading-tight">
+                    {isBangla ? 'সব ক্যাটাগরি (২৪টি)' : 'All 24 Official Categories'}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    {isBangla ? 'পণ্য দেখতে ক্যাটাগরি নির্বাচন করুন' : 'Tap any category to shop genuine products'}
+                  </p>
                 </div>
-              ) : (
-                <User
+              </div>
+              <button
+                type="button"
+                onClick={() => setCategoriesOpen(false)}
+                aria-label="Close categories"
+                className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center active:scale-95 transition"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Category Grid */}
+            <div className="flex-1 overflow-y-auto p-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              <Link
+                href="/shop"
+                prefetch={false}
+                onClick={() => setCategoriesOpen(false)}
+                className="mb-3 flex items-center justify-between px-3.5 py-3 rounded-xl bg-[#002B5B] text-white font-bold text-xs shadow-xs active:scale-[0.99] transition min-h-[44px]"
+              >
+                <span className="flex items-center gap-2">
+                  <Layers size={15} className="text-[#008CFF]" />
+                  <span>{isBangla ? 'সব পণ্য দেখুন' : 'Browse All Products'}</span>
+                </span>
+                <ChevronRight size={15} />
+              </Link>
+
+              <div className="grid grid-cols-2 gap-2">
+                {OFFICIAL_CATEGORIES.map((cat) => (
+                  <Link
+                    key={cat.slug}
+                    href={`/shop?category=${cat.slug}`}
+                    prefetch={false}
+                    onClick={() => setCategoriesOpen(false)}
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 min-h-[44px] rounded-xl bg-[#F4F6F8] hover:bg-[#EAF4FF] border border-slate-200/80 hover:border-[#008CFF]/40 text-[#002B5B] text-xs font-semibold active:scale-[0.98] transition"
+                  >
+                    <span className="line-clamp-2 leading-snug">{cat.name}</span>
+                    <ChevronRight size={13} className="text-slate-400 shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fixed Mobile Bottom Navigation Bar: Home | Categories | Shop | Orders | Account */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed bottom-0 left-0 right-0 z-40 md:hidden no-print print:hidden bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-[0_-6px_25px_rgba(0,43,91,0.08)] pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 transition-all duration-300"
+      >
+        {/* Top Brand Beam Edge */}
+        <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#008CFF]/45 to-transparent pointer-events-none" />
+
+        <div className="grid grid-cols-5 h-14 items-center max-w-lg mx-auto px-1">
+          {/* 1. Home */}
+          <Link
+            href="/"
+            aria-label={t('nav.home', 'Home')}
+            className="flex items-center justify-center h-full w-full min-h-[44px] focus:outline-none"
+          >
+            <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
+              <div
+                className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  isHome && !categoriesOpen
+                    ? 'bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 shadow-xs'
+                    : 'text-slate-500 group-hover:text-[#002B5B]'
+                }`}
+              >
+                <Home
                   className={`w-[19px] h-[19px] transition-transform duration-300 ${
-                    isAccount ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8] group-hover:scale-105'
+                    isHome && !categoriesOpen ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8]'
                   }`}
                 />
+              </div>
+              <span
+                className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center ${
+                  isHome && !categoriesOpen ? 'font-bold text-[#008CFF]' : 'font-medium text-slate-500'
+                }`}
+              >
+                {isBangla ? 'হোম' : 'Home'}
+              </span>
+              {isHome && !categoriesOpen && (
+                <span className="absolute -bottom-0.5 w-5 h-0.5 rounded-full bg-[#008CFF]" />
               )}
             </div>
-            <span
-              className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center transition-colors duration-200 ${
-                isAccount ? 'font-bold text-[#008CFF]' : 'font-medium text-slate-500 group-hover:text-[#002B5B]'
-              }`}
-            >
-              {customer ? (customer.name.split(' ')[0] || (isBangla ? 'অ্যাকাউন্ট' : 'Account')) : (isBangla ? 'লগইন' : 'Login')}
-            </span>
-            {isAccount && (
-              <span className="absolute -bottom-1 w-5 h-0.5 rounded-full bg-[#008CFF]" />
-            )}
-          </div>
-        </Link>
-      </div>
-    </nav>
+          </Link>
+
+          {/* 2. Categories (Opens 24-Category Bottom Sheet) */}
+          <button
+            type="button"
+            onClick={() => setCategoriesOpen((prev) => !prev)}
+            aria-label={isBangla ? 'ক্যাটাগরি' : 'Categories'}
+            aria-expanded={categoriesOpen}
+            className="flex items-center justify-center h-full w-full min-h-[44px] focus:outline-none"
+          >
+            <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
+              <div
+                className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  categoriesOpen
+                    ? 'bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 shadow-xs'
+                    : 'text-slate-500 group-hover:text-[#002B5B]'
+                }`}
+              >
+                <LayoutGrid
+                  className={`w-[19px] h-[19px] transition-transform duration-300 ${
+                    categoriesOpen ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8]'
+                  }`}
+                />
+              </div>
+              <span
+                className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center ${
+                  categoriesOpen ? 'font-bold text-[#008CFF]' : 'font-medium text-slate-500'
+                }`}
+              >
+                {isBangla ? 'ক্যাটাগরি' : 'Categories'}
+              </span>
+              {categoriesOpen && (
+                <span className="absolute -bottom-0.5 w-5 h-0.5 rounded-full bg-[#008CFF]" />
+              )}
+            </div>
+          </button>
+
+          {/* 3. Shop */}
+          <Link
+            href="/shop"
+            aria-label={isBangla ? 'শপ' : 'Shop'}
+            className="flex items-center justify-center h-full w-full min-h-[44px] focus:outline-none"
+          >
+            <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
+              <div
+                className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  isShop && !categoriesOpen
+                    ? 'bg-[#008CFF] text-white shadow-sm shadow-blue-500/30'
+                    : 'bg-[#F4F6F8] text-[#002B5B] group-hover:text-[#008CFF]'
+                }`}
+              >
+                <ShoppingBag
+                  className={`w-[18px] h-[18px] transition-transform duration-300 ${
+                    isShop && !categoriesOpen ? 'scale-105 stroke-[2.2]' : 'stroke-[1.9]'
+                  }`}
+                />
+              </div>
+              <span
+                className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center ${
+                  isShop && !categoriesOpen ? 'font-bold text-[#008CFF]' : 'font-semibold text-[#002B5B]'
+                }`}
+              >
+                {isBangla ? 'শপ' : 'Shop'}
+              </span>
+              {isShop && !categoriesOpen && (
+                <span className="absolute -bottom-0.5 w-5 h-0.5 rounded-full bg-[#008CFF]" />
+              )}
+            </div>
+          </Link>
+
+          {/* 4. Orders */}
+          <Link
+            href="/track-order"
+            aria-label={isBangla ? 'অর্ডার' : 'Orders'}
+            className="flex items-center justify-center h-full w-full min-h-[44px] focus:outline-none"
+          >
+            <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
+              <div
+                className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  isOrders && !categoriesOpen
+                    ? 'bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 shadow-xs'
+                    : 'text-slate-500 group-hover:text-[#002B5B]'
+                }`}
+              >
+                <PackageSearch
+                  className={`w-[19px] h-[19px] transition-transform duration-300 ${
+                    isOrders && !categoriesOpen ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8]'
+                  }`}
+                />
+              </div>
+              <span
+                className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center ${
+                  isOrders && !categoriesOpen ? 'font-bold text-[#008CFF]' : 'font-medium text-slate-500'
+                }`}
+              >
+                {isBangla ? 'অর্ডার' : 'Orders'}
+              </span>
+              {isOrders && !categoriesOpen && (
+                <span className="absolute -bottom-0.5 w-5 h-0.5 rounded-full bg-[#008CFF]" />
+              )}
+            </div>
+          </Link>
+
+          {/* 5. Account */}
+          <Link
+            href={customer ? '/customer/dashboard' : '/customer/login'}
+            aria-label={customer ? 'Account' : 'Login'}
+            className="flex items-center justify-center h-full w-full min-h-[44px] focus:outline-none"
+          >
+            <div className="relative flex flex-col items-center justify-center h-full w-full py-1 transition-all duration-200 active:scale-90 group select-none">
+              <div
+                className={`relative w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  isAccount && !categoriesOpen
+                    ? 'bg-[#EAF4FF] text-[#008CFF] border border-[#008CFF]/30 shadow-xs'
+                    : 'text-slate-500 group-hover:text-[#002B5B]'
+                }`}
+              >
+                {customer ? (
+                  <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-[#008CFF] to-sky-400 flex items-center justify-center text-[10px] text-white font-black shadow-xs ring-1 ring-white">
+                    {customer.name.charAt(0).toUpperCase()}
+                  </div>
+                ) : (
+                  <User
+                    className={`w-[19px] h-[19px] transition-transform duration-300 ${
+                      isAccount && !categoriesOpen ? 'scale-110 stroke-[2.2]' : 'stroke-[1.8]'
+                    }`}
+                  />
+                )}
+              </div>
+              <span
+                className={`text-[10px] mt-1 tracking-tight leading-none truncate max-w-full px-0.5 text-center ${
+                  isAccount && !categoriesOpen ? 'font-bold text-[#008CFF]' : 'font-medium text-slate-500'
+                }`}
+              >
+                {customer
+                  ? customer.name.split(' ')[0] || (isBangla ? 'অ্যাকাউন্ট' : 'Account')
+                  : isBangla
+                  ? 'অ্যাকাউন্ট'
+                  : 'Account'}
+              </span>
+              {isAccount && !categoriesOpen && (
+                <span className="absolute -bottom-0.5 w-5 h-0.5 rounded-full bg-[#008CFF]" />
+              )}
+            </div>
+          </Link>
+        </div>
+      </nav>
+    </>
   );
 };
 
 export default MobileBottomNav;
-

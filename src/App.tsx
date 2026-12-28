@@ -13,7 +13,7 @@ import { A4QuotationPrint } from './components/print/A4QuotationPrint';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { LockScreenModal } from './components/auth/LockScreenModal';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { ShieldAlert, LayoutDashboard, ShoppingCart, ReceiptText, Wrench, Menu } from 'lucide-react';
+import { ShieldAlert, LayoutDashboard, ShoppingCart, ReceiptText, Wrench, Menu, PackageSearch, Boxes, ShoppingBag, PieChart } from 'lucide-react';
 
 // Modules
 import { DashboardModule } from './modules/DashboardModule';
@@ -573,52 +573,35 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
       {/* Lock Screen Security Overlay */}
       {isLocked && <LockScreenModal />}
 
-      {/* Mobile Bottom Quick Navigation Dock (<= 768px) — Strictly Permission-Filtered */}
-      <nav className="mobile-bottom-nav no-print">
-        {hasPermission('dashboard') && (
-          <button
-            type="button"
-            className={`mobile-bottom-nav-item ${activeModule === 'dashboard' ? 'active' : ''}`}
-            onClick={() => handleNavigate('dashboard')}
-            title="Dashboard"
-          >
-            <LayoutDashboard size={18} />
-            <span>Home</span>
-          </button>
-        )}
-        {hasPermission('pos') && (
-          <button
-            type="button"
-            className={`mobile-bottom-nav-item pos-highlight`}
-            onClick={() => handleNavigate('pos')}
-            title="New POS Sale"
-          >
-            <ShoppingCart size={20} />
-            <span>POS</span>
-          </button>
-        )}
-        {hasPermission('sales') && (
-          <button
-            type="button"
-            className={`mobile-bottom-nav-item ${activeModule === 'sales' ? 'active' : ''}`}
-            onClick={() => handleNavigate('sales')}
-            title="Sales History"
-          >
-            <ReceiptText size={18} />
-            <span>Sales</span>
-          </button>
-        )}
-        {hasPermission('service') && (
-          <button
-            type="button"
-            className={`mobile-bottom-nav-item ${activeModule === 'service' ? 'active' : ''}`}
-            onClick={() => handleNavigate('service')}
-            title="Service & Repair"
-          >
-            <Wrench size={18} />
-            <span>Service</span>
-          </button>
-        )}
+      {/* Mobile Bottom Quick Navigation Dock (<= 768px) — Strictly Permission-Filtered & Role-Adaptive */}
+      <nav className="mobile-bottom-nav no-print" aria-label="ERP Quick Navigation">
+        {[
+          { id: 'dashboard', label: 'Home', icon: LayoutDashboard, highlight: false },
+          { id: 'pos', label: 'POS', icon: ShoppingCart, highlight: true },
+          { id: 'website_orders', label: 'Orders', icon: ShoppingBag, highlight: false },
+          { id: 'products', label: 'Products', icon: PackageSearch, highlight: false },
+          { id: 'inventory', label: 'Stock', icon: Boxes, highlight: false },
+          { id: 'sales', label: 'Sales', icon: ReceiptText, highlight: false },
+          { id: 'service', label: 'Service', icon: Wrench, highlight: false },
+          { id: 'accounting', label: 'Accounts', icon: PieChart, highlight: false },
+        ]
+          .filter((item) => hasPermission(item.id))
+          .slice(0, 4)
+          .map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`mobile-bottom-nav-item ${item.highlight ? 'pos-highlight' : ''} ${activeModule === item.id ? 'active' : ''}`}
+                onClick={() => handleNavigate(item.id)}
+                title={item.label}
+              >
+                <Icon size={item.highlight ? 20 : 18} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         <button
           type="button"
           className={`mobile-bottom-nav-item`}

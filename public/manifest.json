@@ -31,7 +31,7 @@
   "shortcuts": [
     {
       "name": "Shop Products",
-      "url": "/?ref=pwa_shop",
+      "url": "/shop?ref=pwa_shop",
       "description": "Browse laptops, CCTV cameras and electrical equipment"
     },
     {

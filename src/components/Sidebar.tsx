@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, ReceiptText, CalendarClock, Boxes,
   Truck, Users, PackageSearch, ShieldCheck, Wrench, Wallet,
   PieChart, BookOpen, UserCheck, GitFork, BarChart3,
-  Lock, ScrollText, Settings, ChevronRight, Zap, RotateCcw, Sliders, Landmark,
+  Lock, ScrollText, Settings, ChevronRight, ChevronDown, LogOut, Zap, RotateCcw, Sliders, Landmark,
   User, Globe, X, ShoppingBag, Sparkles, FileText, Scale, Camera, Star
 } from 'lucide-react';
 import { NeedElectroLogo } from './NeedElectroLogo';
@@ -47,11 +47,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     products, 
     services, 
     hasPermission,
-    quotations 
+    quotations,
+    logout 
   } = useERP();
 
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleGroup = (groupName: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
+  };
 
   // Close drawer on Escape key press
   useEffect(() => {
@@ -197,7 +203,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
 
         {/* Navigation List — STRICT RBAC: Only authorized modules & non-empty groups appear */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '1rem 0.75rem' }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '0.85rem 0.75rem' }}>
           {navGroups
             .map((group) => ({
               ...group,
@@ -206,20 +212,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ),
             }))
             .filter((group) => group.items.length > 0)
-            .map((group, gIdx) => (
-              <div key={gIdx} style={{ marginBottom: '1.25rem' }}>
-                <div style={{
-                  fontSize: '0.6875rem',
-                  fontWeight: '700',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: 'var(--text-muted)',
-                  padding: '0 0.75rem',
-                  marginBottom: '0.4rem'
-                }}>
-                  {group.group}
-                </div>
+            .map((group, gIdx) => {
+              const hasActive = group.items.some((i) => i.id === activeModule);
+              const isCollapsed = Boolean(collapsedGroups[group.group]) && !hasActive;
+              return (
+              <div key={gIdx} style={{ marginBottom: '0.9rem' }}>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.group)}
+                  aria-expanded={!isCollapsed}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.6875rem',
+                    fontWeight: '700',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: 'var(--text-muted)',
+                    padding: '0.35rem 0.75rem',
+                    marginBottom: isCollapsed ? 0 : '0.35rem',
+                    minHeight: '34px',
+                  }}
+                >
+                  <span>{group.group}</span>
+                  {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                </button>
 
+                {!isCollapsed && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                   {group.items.map((item) => {
                     const Icon = item.icon;
@@ -242,6 +266,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           padding: '0.6rem 0.75rem',
+                          minHeight: '42px',
                           borderRadius: 'var(--radius-md)',
                           background: isActive
                             ? 'var(--bg-active)'
@@ -286,9 +311,114 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     );
                   })}
                 </div>
+                )}
               </div>
-            ))}
+              );
+            })}
         </div>
+
+        {/* Logged-in Staff Footer with Role & Logout */}
+        {currentUser && (
+          <div
+            style={{
+              padding: '0.75rem',
+              borderTop: '1px solid var(--border-color)',
+              background: 'var(--bg-card-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setShowProfileModal(true);
+                onClose();
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                textAlign: 'left',
+                minWidth: 0,
+                flex: 1,
+                padding: '0.25rem',
+              }}
+            >
+              <div
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #008CFF, #002B5B)',
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 800,
+                  fontSize: '0.85rem',
+                  flexShrink: 0,
+                }}
+              >
+                {(currentUser.name || 'U').charAt(0).toUpperCase()}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {currentUser.name}
+                </div>
+                <div
+                  style={{
+                    fontSize: '0.68rem',
+                    color: 'var(--text-muted)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {currentUser.role || 'Staff'} • {selectedBranch?.name || 'Showroom'}
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                logout();
+              }}
+              title="Sign Out"
+              aria-label="Sign Out"
+              style={{
+                minWidth: '40px',
+                minHeight: '40px',
+                borderRadius: '10px',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                background: 'rgba(239, 68, 68, 0.1)',
+                color: '#ef4444',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        )}
       </aside>
 
       {showProfileModal && (

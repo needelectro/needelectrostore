@@ -30,6 +30,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
   // Product Filter & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [mobilePosTab, setMobilePosTab] = useState<'catalog' | 'cart'>('catalog');
 
   // Cart
   interface CartItem extends SaleItem {
@@ -374,11 +375,38 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
         </div>
       </div>
 
+      {/* Mobile POS Quick Tab Switcher (<= 900px) */}
+      <div className="pos-mobile-tab-bar" role="tablist" aria-label="POS Mobile View">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePosTab === 'catalog'}
+          onClick={() => setMobilePosTab('catalog')}
+          className={`pos-mobile-tab-btn ${mobilePosTab === 'catalog' ? 'active' : ''}`}
+        >
+          <Laptop size={16} />
+          <span>Products ({filteredProducts.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePosTab === 'cart'}
+          onClick={() => setMobilePosTab('cart')}
+          className={`pos-mobile-tab-btn ${mobilePosTab === 'cart' ? 'active' : ''}`}
+        >
+          <ShoppingCart size={16} />
+          <span>
+            Cart ({cart.reduce((s, i) => s + i.quantity, 0)})
+            {cart.length > 0 ? ` • ৳${cart.reduce((s, i) => s + i.total, 0).toLocaleString()}` : ''}
+          </span>
+        </button>
+      </div>
+
       {/* Main POS Split Screen: Products Catalog (Left) + Billing Cart (Right) */}
       <div className="pos-main-grid" style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '1.25rem', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         
         {/* LEFT: Product Catalog & Search */}
-        <div className="erp-card" style={{ display: 'flex', flexDirection: 'column', padding: '1.25rem', minHeight: 0, overflow: 'hidden' }}>
+        <div className={`erp-card pos-catalog-panel ${mobilePosTab === 'cart' ? 'pos-mobile-hidden' : ''}`} style={{ display: 'flex', flexDirection: 'column', padding: '1.25rem', minHeight: 0, overflow: 'hidden' }}>
           {/* Search & Category Pills */}
           <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
             <div style={{ position: 'relative', flex: 1 }}>
@@ -506,7 +534,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
         </div>
 
         {/* RIGHT: Active Billing Cart */}
-        <div className="erp-card pos-billing-panel" style={{ display: 'flex', flexDirection: 'column', padding: '1.25rem', background: 'var(--bg-card)', minHeight: 0, overflow: 'hidden' }}>
+        <div className={`erp-card pos-billing-panel ${mobilePosTab === 'catalog' ? 'pos-mobile-hidden' : ''}`} style={{ display: 'flex', flexDirection: 'column', padding: '1.25rem', background: 'var(--bg-card)', minHeight: 0, overflow: 'hidden' }}>
           {/* Cart Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-color)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: '700', fontSize: '1rem' }}>
