@@ -1,5 +1,5 @@
-// NEED ELECTRO — Production Progressive Web App Service Worker (v3.4)
-const CACHE_NAME = 'need-electro-pwa-v3.4';
+// NEED ELECTRO — Production Progressive Web App Service Worker (v3.5)
+const CACHE_NAME = 'need-electro-pwa-v3.5';
 
 const PRECACHE_ASSETS = [
   '/offline',

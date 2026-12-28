@@ -220,7 +220,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   }, [sales, emiPayments, emiAccounts, expenses]);
 
   return (
-    <div style={{
+    <div className="dash-root" style={{
       display: 'flex',
       flexDirection: 'column',
       gap: '2.5rem',
@@ -231,7 +231,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       {/* =========================================================================
           SECTION 4: HERO SECTION (Electric Blue to Dark Navy Gradient)
           ========================================================================= */}
-      <section style={{
+      <section className="dash-hero" style={{
         position: 'relative',
         borderRadius: '24px',
         background: 'linear-gradient(135deg, #002B5B 0%, #0052A3 50%, #008CFF 100%)',
@@ -253,7 +253,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           pointerEvents: 'none'
         }} />
 
-        <div style={{
+        <div className="dash-hero-inner" style={{
           position: 'relative',
           zIndex: 2,
           display: 'flex',
@@ -261,7 +261,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           gap: '2rem'
         }}>
           {/* Top Brand Pill */}
-          <div style={{
+          <div className="dash-hero-pill" style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.6rem',
@@ -282,7 +282,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
 
           {/* Hero Main Headline */}
           <div style={{ maxWidth: '820px' }}>
-            <h1 style={{
+            <h1 className="dash-hero-title" style={{
               fontSize: 'clamp(1.5rem, 5vw, 3rem)',
               fontWeight: 900,
               lineHeight: 1.18,
@@ -292,7 +292,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             }}>
               Welcome to <span style={{ color: '#67e8f9' }}>NEED ELECTRO</span> ERP
             </h1>
-            <p style={{
+            <p className="dash-hero-subtitle" style={{
               fontSize: 'clamp(0.95rem, 2.5vw, 1.1rem)',
               lineHeight: 1.6,
               color: 'rgba(255, 255, 255, 0.9)',
@@ -304,7 +304,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           </div>
 
           {/* Today's Business Dynamic Strip */}
-          <div style={{
+          <div className="dash-hero-strip" style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
             gap: '1.25rem',
@@ -314,43 +314,44 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
             borderRadius: '18px',
             padding: '1.25rem clamp(0.85rem, 2.5vw, 1.75rem)'
           }}>
-            <div>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="dash-hero-metric">
+              <span className="dash-hero-metric-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Today's Business Sales
               </span>
-              <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#ffffff', marginTop: '0.2rem' }}>
+              <div className="dash-hero-metric-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#ffffff', marginTop: '0.2rem' }}>
                 ৳{todaySales.toLocaleString()}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#86efac', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <div className="dash-hero-metric-sub" style={{ fontSize: '0.78rem', color: '#86efac', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <CheckCircle2 size={13} /> Paid: ৳{todayCollected.toLocaleString()}
               </div>
             </div>
 
-            <div>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="dash-hero-metric">
+              <span className="dash-hero-metric-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Today's Orders & Invoices
               </span>
-              <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#ffffff', marginTop: '0.2rem' }}>
-                {todaySalesList.length} <span style={{ fontSize: '1rem', fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>Invoices</span>
+              <div className="dash-hero-metric-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#ffffff', marginTop: '0.2rem' }}>
+                {todaySalesList.length} <span className="dash-hero-metric-unit" style={{ fontSize: '1rem', fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>Invoices</span>
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+              <div className="dash-hero-metric-sub" style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
                 Commercial retail & showroom
               </div>
             </div>
 
-            <div 
+            <div
+              className="dash-hero-metric dash-hero-metric-cash"
               onClick={() => onNavigate('cash_management')}
               style={{ cursor: 'pointer', transition: 'transform 0.15s ease' }}
               title="Open Cash Management System"
             >
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span className="dash-hero-metric-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span>Cash Position (Available)</span>
                 <span style={{ fontSize: '0.7rem', color: '#fef08a' }}>Ledger →</span>
               </span>
-              <div style={{ fontSize: '1.9rem', fontWeight: 900, color: '#fef08a', marginTop: '0.2rem' }}>
+              <div className="dash-hero-metric-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#fef08a', marginTop: '0.2rem' }}>
                 ৳{totalCashBalance.toLocaleString()}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+              <div className="dash-hero-metric-sub" style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
                 ৳{physicalCashBalance.toLocaleString()} drawer • ৳{digitalBankBalance.toLocaleString()} bank/digital
               </div>
             </div>
@@ -361,8 +362,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       {/* =========================================================================
           SECTION 5: HERO QUICK ACTIONS
           ========================================================================= */}
-      <section style={{ marginTop: '-0.75rem' }}>
-        <div style={{
+      <section className="dash-quick-section" style={{ marginTop: '-0.75rem' }}>
+        <div className="dash-quick-actions" style={{
           display: 'flex',
           alignItems: 'center',
           gap: '0.85rem',

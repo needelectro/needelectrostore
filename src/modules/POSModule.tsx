@@ -345,11 +345,11 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
 };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+    <div className="pos-root" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', flex: 1, minHeight: 0, overflow: 'hidden' }}>
       {/* Top POS Control Bar */}
-      <div className="erp-card" style={{ padding: '0.85rem 1.25rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+      <div className="erp-card pos-top-bar" style={{ padding: '0.85rem 1.25rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
         {/* Customer Select */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 'min(100%, 260px)' }}>
+        <div className="pos-customer-row" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 'min(100%, 260px)' }}>
           <label style={{ fontWeight: '700', fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>Customer:</label>
           <select 
             className="form-select"
@@ -373,8 +373,8 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
         </div>
 
         {/* Action Link to EMI */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>Selling on Installments?</span>
+        <div className="pos-emi-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span className="pos-emi-label" style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>Selling on Installments?</span>
           <button className="btn btn-warning btn-sm" onClick={() => onNavigate('emi', 'new')}>
             <Laptop size={15} /> Open Laptop EMI Wizard &rarr;
           </button>
@@ -414,9 +414,9 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
         {/* LEFT: Product Catalog & Search */}
         <div className={`erp-card pos-catalog-panel ${mobilePosTab === 'cart' ? 'pos-mobile-hidden' : ''}`} style={{ display: 'flex', flexDirection: 'column', padding: '1.25rem', minHeight: 0, overflow: 'hidden' }}>
           {/* Search & Category Pills */}
-          <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
+          <div className="pos-search-bar" style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
             <div style={{ position: 'relative', flex: 1 }}>
-              <Search size={16} style={{ position: 'absolute', left: '10px', top: '11px', color: 'var(--text-muted)' }} />
+              <Search size={16} className="pos-search-icon" style={{ position: 'absolute', left: '10px', top: '11px', color: 'var(--text-muted)' }} />
               <input
                 type="text"
                 placeholder="Search products by Name, SKU, Model, Brand..."
@@ -434,7 +434,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
           </div>
 
           {/* Category & Stock Availability Filter Pills */}
-          <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
+          <div className="pos-pill-row" style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
             {/* ALL Button */}
             <button
               type="button"
@@ -558,11 +558,11 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
           </div>
 
           {/* Products Grid */}
-          <div style={{ flex: 1, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '0.75rem', alignContent: 'start' }}>
+          <div className="pos-products-grid" style={{ flex: 1, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '0.75rem', alignContent: 'start' }}>
             {filteredProducts.map(prod => (
               <div
                 key={prod.id}
-                className="erp-card erp-card-interactive"
+                className="erp-card erp-card-interactive pos-product-card"
                 onClick={() => handleAddToCart(prod)}
                 style={{
                   padding: '0.85rem',
@@ -575,7 +575,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '4px' }}>
+                  <div className="pos-card-badges" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '4px' }}>
                     <span className="badge badge-neutral" style={{ fontSize: '0.65rem' }}>
                       {prod.category}
                     </span>
@@ -585,24 +585,24 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
                       </span>
                     )}
                   </div>
-                  <div style={{ fontWeight: '700', fontSize: '0.84rem', marginTop: '0.5rem', lineHeight: '1.3' }}>
+                  <div className="pos-card-title" style={{ fontWeight: '700', fontSize: '0.84rem', marginTop: '0.5rem', lineHeight: '1.3' }}>
                     {prod.name}
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  <div className="pos-card-sku" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     SKU: {prod.sku}
                   </div>
                 </div>
 
-                <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '0.5rem' }}>
+                <div className="pos-card-footer" style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '0.5rem' }}>
                   <div>
-                    <div style={{ fontWeight: '800', color: 'var(--brand-primary)', fontSize: '0.95rem' }}>
+                    <div className="pos-card-price" style={{ fontWeight: '800', color: 'var(--brand-primary)', fontSize: '0.95rem' }}>
                       ৳{prod.retailPrice.toLocaleString()}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: prod.currentStock <= prod.minStock ? '#ef4444' : '#10b981' }}>
+                    <div className="pos-card-stock" style={{ fontSize: '0.7rem', color: prod.currentStock <= prod.minStock ? '#ef4444' : '#10b981' }}>
                       Stock: {prod.currentStock}
                     </div>
                   </div>
-                  <button className="btn btn-primary btn-sm" style={{ padding: '0.3rem 0.5rem' }}>
+                  <button className="btn btn-primary btn-sm pos-card-add-btn" style={{ padding: '0.3rem 0.5rem' }}>
                     <Plus size={14} />
                   </button>
                 </div>

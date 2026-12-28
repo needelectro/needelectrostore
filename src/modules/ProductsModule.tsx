@@ -317,9 +317,9 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="products-root" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* Header */}
-      <div className="page-header" style={{ marginBottom: '0.25rem' }}>
+      <div className="page-header products-header" style={{ marginBottom: '0.25rem' }}>
         <div className="page-title-group">
           <h1>
             <PackageSearch size={28} color="var(--brand-primary)" />
@@ -336,11 +336,11 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
       </div>
 
       {/* Catalog Table Card */}
-      <div className="erp-card" style={{ padding: '1.25rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', width: '280px' }}>
-              <Search size={16} style={{ position: 'absolute', left: '10px', top: '11px', color: 'var(--text-muted)' }} />
+      <div className="erp-card products-card" style={{ padding: '1.25rem' }}>
+        <div className="products-toolbar" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
+          <div className="products-filters-row" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="products-search-wrap" style={{ position: 'relative', width: '280px' }}>
+              <Search size={16} className="products-search-icon" style={{ position: 'absolute', left: '10px', top: '11px', color: 'var(--text-muted)' }} />
               <input
                 type="text"
                 placeholder="Search by Name, SKU, Brand, Supplier..."
@@ -352,7 +352,7 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
             </div>
 
             <select
-              className="form-select form-select-sm"
+              className="form-select form-select-sm products-supplier-select"
               style={{ width: '200px', height: '36px', fontSize: '0.82rem' }}
               value={supplierFilter}
               onChange={e => setSupplierFilter(e.target.value)}
@@ -367,7 +367,7 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
             </select>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '4px' }}>
+          <div className="products-pill-row" style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '4px' }}>
             {/* ALL Button */}
             <button
               type="button"
@@ -471,8 +471,8 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
           </div>
         </div>
 
-        <div className="table-container">
-          <table className="erp-table">
+        <div className="table-container products-table-wrap">
+          <table className="erp-table products-table">
             <thead>
               <tr>
                 <th>Product & Specifications</th>
@@ -495,7 +495,7 @@ export const ProductsModule: React.FC<ProductsModuleProps> = ({ onNavigate, init
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                         {/* Thumbnail Preview */}
-                        <div style={{
+                        <div className="products-thumb" style={{
                           width: '42px',
                           height: '42px',
                           borderRadius: '8px',

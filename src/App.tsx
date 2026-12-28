@@ -533,9 +533,11 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
   };
 
 
+  const isCompactMobileRoute = activeModule === 'dashboard' || activeModule === 'pos' || activeModule === 'products';
+
   return (
     <>
-      <div className={`app-container ${isPrintModalOpen ? 'has-print-modal' : ''}`}>
+      <div className={`app-container ${isPrintModalOpen ? 'has-print-modal' : ''} ${isCompactMobileRoute ? 'mobile-compact-shell' : ''}`}>
       {/* Sidebar Navigation */}
       <Sidebar
         activeModule={activeModule}
@@ -553,7 +555,10 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
           onViewLanding={() => setShowLanding(true)}
         />
 
-        <main className={`content-scrollable ${isPrintModalOpen ? 'no-print' : ''} ${activeModule === 'pos' ? 'pos-active' : ''}`}>
+        <main
+          data-module={activeModule}
+          className={`content-scrollable ${isPrintModalOpen ? 'no-print' : ''} ${activeModule === 'pos' ? 'pos-active' : ''} ${isCompactMobileRoute ? `mobile-compact-mode mobile-compact-${activeModule}` : ''}`}
+        >
           <ErrorBoundary fallbackTitle="Module Error">
             {renderActiveModule()}
           </ErrorBoundary>
