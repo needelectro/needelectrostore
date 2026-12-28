@@ -2027,7 +2027,7 @@ export const EMIContractWizard: React.FC<EMIContractWizardProps> = ({
                     {settings?.companyName || 'NEED ELECTRO'}
                   </h2>
                   <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '2px' }}>
-                    Trusted Electrical and Technological Solutions • Shop#5, MR Plaza, Kusumbag, Moulvibazar, Sylhet
+                    Trusted Electrical and Technological Solutions • MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Sylhet
                   </div>
                   <div style={{ display: 'inline-block', background: '#002B5B', color: '#fff', fontSize: '0.75rem', fontWeight: 700, padding: '2px 10px', borderRadius: '4px', marginTop: '6px' }}>
                     COMMERCIAL HIRE-PURCHASE & LAPTOP FINANCING AGREEMENT

@@ -262,7 +262,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ onNavigate }) =>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem', marginTop: '1rem' }}>
             <div className="form-group">
-              <label className="form-label">Head Showroom Address (Shop#5, MR Plaza, Kusumbag)</label>
+              <label className="form-label">Head Showroom Address (MR Plaza, Shop No: 4, Kusumbag)</label>
               <input
                 type="text"
                 className="form-input"

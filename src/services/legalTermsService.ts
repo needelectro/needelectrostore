@@ -800,7 +800,7 @@ export function interpolateClauseText(template: string, ctx: ContractInterpolati
     .replace(/{LATE_FEE_PER_DAY}/g, String(ctx.lateFeePerDay || 50))
     .replace(/{COMPANY_NAME}/g, ctx.companyName || 'NEED ELECTRO')
     .replace(/{COMPANY_PHONE}/g, ctx.companyPhone || '+880 1733-983752')
-    .replace(/{COMPANY_ADDRESS}/g, ctx.companyAddress || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar, Sylhet, Bangladesh')
+    .replace(/{COMPANY_ADDRESS}/g, ctx.companyAddress || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Sylhet, Bangladesh')
     .replace(/{COMPANY_EMAIL}/g, ctx.companyEmail || 'info.needelectro@gmail.com');
 }
 

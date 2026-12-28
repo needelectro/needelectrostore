@@ -32,14 +32,14 @@ export const BUSINESS_INFO = {
   currency: 'BDT',
   currencySymbol: '৳',
   address: {
-    streetAddress: 'Central Road, NEED ELECTRO Building',
+    streetAddress: 'MR Plaza, Shop No: 4, Kusumbag',
     addressLocality: 'Moulvibazar',
     addressRegion: 'Sylhet Division',
     postalCode: '3200',
     addressCountry: 'BD',
   },
   fullAddress:
-    'Central Road, NEED ELECTRO Building, Moulvibazar 3200, Sylhet Division, Bangladesh',
+    'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh',
   openingHours: {
     days: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'],
     opens: '09:30',

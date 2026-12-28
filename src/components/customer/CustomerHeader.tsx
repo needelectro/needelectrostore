@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Search, Phone, MessageCircle, Menu, X, ChevronDown, ChevronLeft, ChevronRight,
-  Laptop, Monitor, Camera, Zap, Cpu, Wifi, Smartphone,
+  Laptop, Monitor, Camera, Zap, Cpu, Wifi, Smartphone, Tablet, Printer, ScanLine,
+  Keyboard, Headphones, HardDrive, BatteryCharging, Cable, Watch, Briefcase,
+  KeyRound, Gamepad2, PlugZap, Package, Network, Usb, Tv,
   MapPin, ShieldCheck, CreditCard, Clock, ArrowRight,
   Sun, Moon, ShoppingBag, Heart, PackageSearch, Layers, Sparkles, User
 } from 'lucide-react';
@@ -28,19 +30,32 @@ interface SearchResult {
   currentStock: number;
 }
 
-const CATEGORY_NAV_ITEMS = [
-  { name: 'All Products', href: '/shop', icon: Layers, badge: '50+' },
-  { name: 'Laptop & Computer', href: '/laptops', icon: Laptop, badge: 'HP, Dell' },
-  { name: 'Monitor & Display', href: '/computers', icon: Monitor },
-  { name: 'CCTV & Security', href: '/cctv', icon: Camera, badge: 'Hikvision' },
-  { name: 'Nationwide Locations', href: '/locations', icon: MapPin, badge: '64 Dist' },
-  { name: 'Guides & Advice', href: '/guides', icon: Sparkles, badge: 'Hub' },
-  { name: 'Electrical & Switchgear', href: '/electrical-products', icon: Zap },
-  { name: 'Computer Accessories', href: '/computer-accessories', icon: Smartphone },
-  { name: 'Networking & Router', href: '/networking', icon: Wifi },
-  { name: 'Certified Electrician', href: '/services/electrician', icon: Zap, badge: 'Moulvibazar' },
-  { name: 'Photo Gallery', href: '/gallery', icon: Camera, badge: 'Live' },
-  { name: 'Laptop EMI', href: '/laptop-emi', icon: CreditCard, badge: '0%' },
+const CATEGORY_NAV_ITEMS: { name: string; href: string; icon: React.ComponentType<{ className?: string }>; badge?: string }[] = [
+  { name: 'All Products', href: '/shop', icon: Layers },
+  { name: 'Laptop', href: '/laptops', icon: Laptop },
+  { name: 'Desktop Computer', href: '/computers', icon: Tv },
+  { name: 'CCTV Camera', href: '/cctv', icon: Camera },
+  { name: 'Computer Accessories', href: '/computer-accessories', icon: Usb },
+  { name: 'Router', href: '/shop?category=Router', icon: Wifi },
+  { name: 'Networking Products', href: '/networking', icon: Network },
+  { name: 'Printer', href: '/shop?category=Printer', icon: Printer },
+  { name: 'Scanner', href: '/shop?category=Scanner', icon: ScanLine },
+  { name: 'Smartphone', href: '/shop?category=Smartphone', icon: Smartphone },
+  { name: 'Tablet', href: '/shop?category=Tablet', icon: Tablet },
+  { name: 'Monitor', href: '/shop?category=Monitor', icon: Monitor },
+  { name: 'Computer Components', href: '/shop?category=Computer+Components', icon: Cpu },
+  { name: 'Keyboard & Mouse', href: '/shop?category=Keyboard+%26+Mouse', icon: Keyboard },
+  { name: 'Headphones & Speakers', href: '/shop?category=Headphones+%26+Speakers', icon: Headphones },
+  { name: 'Storage Devices', href: '/shop?category=Storage+Devices', icon: HardDrive },
+  { name: 'UPS & Power Backup', href: '/shop?category=UPS+%26+Power+Backup', icon: BatteryCharging },
+  { name: 'Cables & Connectors', href: '/shop?category=Cables+%26+Connectors', icon: Cable },
+  { name: 'Electrical Products', href: '/electrical-products', icon: Zap },
+  { name: 'Smart Gadgets', href: '/smart-devices', icon: Watch },
+  { name: 'Office Equipment', href: '/shop?category=Office+Equipment', icon: Briefcase },
+  { name: 'Software & Licenses', href: '/shop?category=Software+%26+Licenses', icon: KeyRound },
+  { name: 'Gaming Accessories', href: '/shop?category=Gaming+Accessories', icon: Gamepad2 },
+  { name: 'Mobile Accessories', href: '/shop?category=Mobile+Accessories', icon: PlugZap },
+  { name: 'Other Products', href: '/shop?category=Other+Products', icon: Package },
 ];
 
 export const CustomerHeader: React.FC = () => {

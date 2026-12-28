@@ -26,14 +26,14 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ isOpen, onCl
   const [phone, setPhone] = useState(settings.phone || '01733-983752');
   const [email, setEmail] = useState(settings.email || 'needelectro23@gmail.com');
   const [website, setWebsite] = useState(settings.website || 'www.needelectro.com');
-  const [address, setAddress] = useState(settings.address || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar');
+  const [address, setAddress] = useState(settings.address || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar');
   const [vatNo, setVatNo] = useState(settings.vatRegistrationNo || 'BIN: 002948123-0102');
   const [currencySymbol, setCurrencySymbol] = useState(settings.currencySymbol || '৳');
 
   // Step 2: Main Branch
   const [branchName, setBranchName] = useState(branches[0]?.name || 'Main Branch Moulvibazar');
   const [branchCode, setBranchCode] = useState(branches[0]?.code || 'MB-MAIN');
-  const [branchAddress, setBranchAddress] = useState(branches[0]?.address || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar');
+  const [branchAddress, setBranchAddress] = useState(branches[0]?.address || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar');
   const [branchPhone, setBranchPhone] = useState(branches[0]?.phone || '01733-983752');
 
   // Step 3: Warehouse

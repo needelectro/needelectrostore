@@ -101,7 +101,7 @@ export const ThermalReceiptPrint: React.FC<ThermalReceiptPrintProps> = ({ sale, 
                 {safeSettings.companyTagline || 'Trusted Electrical & Technological Solutions'}
               </div>
               <div style={{ fontSize: '8.5px', marginTop: '2px' }}>
-                Main Branch: {safeSettings.address || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar'}
+                Main Branch: {safeSettings.address || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar'}
               </div>
               <div style={{ fontSize: '8.5px' }}>
                 Hotline: <strong>{safeSettings.phone || '+880 1733-983752'}</strong> | Email: <strong>needelectro23@gmail.com</strong>

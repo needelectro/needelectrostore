@@ -239,7 +239,7 @@ export const A4InvoicePrint: React.FC<A4InvoicePrintProps> = ({ sale, settings, 
                 />
 
                 <div className="a4-company-details">
-                  <p><strong>Main Branch Moulvibazar:</strong> {safeSettings.address || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar, Sylhet, Bangladesh'}</p>
+                  <p><strong>Main Branch Moulvibazar:</strong> {safeSettings.address || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Sylhet, Bangladesh'}</p>
                   <p>Hotline: <strong>{safeSettings.phone || '+880 1733-983752'}</strong> | Email: <strong>info.needelectro@gmail.com</strong></p>
                 </div>
               </div>
@@ -469,7 +469,7 @@ export const A4InvoicePrint: React.FC<A4InvoicePrintProps> = ({ sale, settings, 
                 <span>📹 CCTV camera installation and setup services</span>
               </div>
               <div style={{ marginTop: '5px', color: '#334155', fontSize: '9.5px', fontWeight: 600 }}>
-                Shop#5, MR Plaza, Kusumbag, Moulvibazar • Hotline: 01733-983752 • Email: info.needelectro@gmail.com
+                MR Plaza, Shop No: 4, Kusumbag, Moulvibazar • Hotline: 01733-983752 • Email: info.needelectro@gmail.com
               </div>
               
               {/* Mandatory Software Development Credit */}

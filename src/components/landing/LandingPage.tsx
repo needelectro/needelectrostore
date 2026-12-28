@@ -1146,7 +1146,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 <span>Direct Hotline: 01733-983752</span>
               </a>
               <div style={{ fontSize: '0.8rem', color: '#94a3b8', textAlign: 'center' }}>
-                Shop No: 5, MR Plaza, Kusumbag, Moulvibazar
+                MR Plaza, Shop No: 4, Kusumbag, Moulvibazar
               </div>
             </div>
           </div>
@@ -2829,7 +2829,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               <NeedElectroLogo size="md" showSisterConcern={true} theme={theme === 'light' ? 'light' : 'dark'} />
               <div style={{ margin: '1.5rem 0', fontSize: '0.9rem', color: '#cbd5e1' }}>
                 <strong>Showroom Address:</strong><br />
-                Shop No: 5, MR Plaza, Kusumbag,<br />
+                MR Plaza, Shop No: 4, Kusumbag,<br />
                 Moulvibazar, Bangladesh
               </div>
               <div style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
@@ -2970,7 +2970,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               },
               {
                 q: 'Where is the NEED ELECTRO showroom located?',
-                a: 'Our central showroom is located at Shop No: 5, MR Plaza, Kusumbag, Moulvibazar, Bangladesh.'
+                a: 'Our central showroom is located at MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh.'
               },
               {
                 q: 'Do you provide services outside Moulvibazar city?',
@@ -3066,7 +3066,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   <div>
                     <div className="contact-info-title" style={{ fontWeight: 800, color: '#ffffff', fontSize: '1rem' }}>Showroom Address</div>
                     <div className="contact-info-desc" style={{ color: '#94a3b8', fontSize: '0.88rem', marginTop: '2px' }}>
-                      Shop No: 5, MR Plaza, Kusumbag, Moulvibazar, Bangladesh
+                      MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh
                     </div>
                   </div>
                 </div>
@@ -3323,7 +3323,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               © {new Date().getFullYear()} NEED ELECTRO. All Rights Reserved. A Sister Concern of AMDADS GROUP.
             </div>
             <div>
-              Shop No: 5, MR Plaza, Kusumbag, Moulvibazar • 01733-983752
+              MR Plaza, Shop No: 4, Kusumbag, Moulvibazar • 01733-983752
             </div>
           </div>
 

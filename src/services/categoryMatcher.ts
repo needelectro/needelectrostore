@@ -5,15 +5,29 @@
 
 export const SHOWROOM_CATEGORIES = [
   'Laptop',
-  'Desktop',
-  'CCTV',
+  'Desktop Computer',
+  'CCTV Camera',
+  'Computer Accessories',
   'Router',
+  'Networking Products',
+  'Printer',
+  'Scanner',
+  'Smartphone',
+  'Tablet',
+  'Monitor',
+  'Computer Components',
+  'Keyboard & Mouse',
+  'Headphones & Speakers',
+  'Storage Devices',
+  'UPS & Power Backup',
+  'Cables & Connectors',
   'Electrical Products',
-  'Cables',
-  'Chargers',
-  'Accessories',
-  'Services',
-  'Others'
+  'Smart Gadgets',
+  'Office Equipment',
+  'Software & Licenses',
+  'Gaming Accessories',
+  'Mobile Accessories',
+  'Other Products',
 ] as const;
 
 /**

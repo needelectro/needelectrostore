@@ -196,7 +196,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onBackToHome, onSucces
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8' }}>
               <MapPin size={14} color="#008CFF" />
-              <span>Shop#5, MR Plaza, Kusumbag, Moulvibazar, Bangladesh</span>
+              <span>MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8' }}>
               <Phone size={14} color="#008CFF" />

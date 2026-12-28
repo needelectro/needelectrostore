@@ -694,7 +694,7 @@ export const InvestmentMemoPrint: React.FC<InvestmentMemoPrintProps> = ({
                   <span>📹 CCTV camera installation and setup services</span>
                 </div>
                 <div style={{ marginTop: '4px', color: '#334155', fontSize: '9px', fontWeight: 600 }}>
-                  Shop#5, MR Plaza, Kusumbag, Moulvibazar • Hotline: {safeSettings.phone || '01733-983752'} • Email: {safeSettings.email || 'info.needelectro@gmail.com'}
+                  MR Plaza, Shop No: 4, Kusumbag, Moulvibazar • Hotline: {safeSettings.phone || '01733-983752'} • Email: {safeSettings.email || 'info.needelectro@gmail.com'}
                 </div>
 
                 {/* Mandatory Software Development Credit */}

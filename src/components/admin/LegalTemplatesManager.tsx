@@ -330,7 +330,7 @@ export const LegalTemplatesManager: React.FC<LegalTemplatesManagerProps> = ({ on
     lateFeePerDay: 50,
     companyName: settings?.companyName || 'NEED ELECTRO',
     companyPhone: settings?.phone || '+880 1733-983752',
-    companyAddress: settings?.address || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar, Sylhet, Bangladesh',
+    companyAddress: settings?.address || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Sylhet, Bangladesh',
     companyEmail: settings?.email || 'info.needelectro@gmail.com',
   }), [settings]);
 

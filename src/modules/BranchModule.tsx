@@ -373,7 +373,7 @@ export const BranchModule: React.FC<BranchModuleProps> = ({ onNavigate }) => {
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="e.g. Shop#5, MR Plaza, Kusumbag, Moulvibazar"
+                    placeholder="e.g. MR Plaza, Shop No: 4, Kusumbag, Moulvibazar"
                     value={address}
                     onChange={e => setAddress(e.target.value)}
                   />

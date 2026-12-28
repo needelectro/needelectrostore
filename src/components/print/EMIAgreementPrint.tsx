@@ -84,7 +84,7 @@ export const EMIAgreementPrint: React.FC<EMIAgreementPrintProps> = ({ account, s
     lateFeePerDay: financialTerms?.lateFeePerDay || 0,
     companyName: settings.companyName || 'NEED ELECTRO',
     companyPhone: settings.phone || '+880 1733-983752',
-    companyAddress: settings.address || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar, Sylhet, Bangladesh',
+    companyAddress: settings.address || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Sylhet, Bangladesh',
     companyEmail: settings.email || 'info.needelectro@gmail.com',
   };
 
@@ -279,7 +279,7 @@ export const EMIAgreementPrint: React.FC<EMIAgreementPrintProps> = ({ account, s
                 />
                 <div className="a4-company-details" style={{ marginTop: '6px', fontSize: '11px', color: '#475569', lineHeight: '1.45' }}>
                   <p><strong>NEED ELECTRO</strong> — Trusted Electrical and Technological Solutions</p>
-                  <p><strong>Main Branch Moulvibazar:</strong> {settings.address || 'Shop#5, MR Plaza, Kusumbag, Moulvibazar, Sylhet, Bangladesh'}</p>
+                  <p><strong>Main Branch Moulvibazar:</strong> {settings.address || 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Sylhet, Bangladesh'}</p>
                   <p>Hotline: <strong>{settings.phone || '+880 1733-983752'}</strong> | Email: <strong>info.needelectro@gmail.com</strong></p>
                 </div>
               </div>
