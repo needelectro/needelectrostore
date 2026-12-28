@@ -149,17 +149,6 @@ export default async function MoulvibazarPage() {
         'Yes. We supply Wi-Fi routers, gigabit switches, and structured cabling, and provide home and office network setup in Moulvibazar.',
     },
   ];
-    {
-      question: 'Do you provide delivery across Moulvibazar Sadar and nearby upazilas?',
-      answer:
-        'Yes. We provide same-day delivery in Moulvibazar Sadar and 24-hour doorstep delivery across Sreemangal, Kulaura, Rajnagar, Kamalganj, Juri, and Barlekha with Cash on Delivery and open-box verification before payment.',
-    },
-    {
-      question: 'Can I buy a laptop on monthly EMI installments in Moulvibazar?',
-      answer:
-        'Yes! Students, freelancers, and job holders in Moulvibazar can apply for 3, 6, or 12-month laptop EMI plans with NID and a verified local guarantor.',
-    },
-  ];
 
   const faqSchema = buildFaqSchema(faqs);
 
