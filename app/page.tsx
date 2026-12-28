@@ -183,35 +183,6 @@ export default async function HomePage() {
       <CustomerHeader />
 
       <main className="w-full max-w-7xl 2xl:max-w-[1600px] 3xl:max-w-[2000px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 lg:px-8 xl:px-10 py-3.5 sm:py-5 space-y-4 sm:space-y-6 flex-1">
-        {/* Visible Search Intent & NAP Header Banner */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-lg sm:text-2xl font-black text-[#002B5B] tracking-tight">
-              Computer &amp; Laptop Shop in Moulvibazar — NEED ELECTRO
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Shop genuine <strong>Computer, Laptop, Desktop PC &amp; Accessories in Moulvibazar</strong> (HP, Dell, Lenovo, monitors &amp; SSDs) with official warranty at{' '}
-              <span className="font-semibold text-[#002B5B]">{BUSINESS_INFO.fullAddress}</span>.
-            </p>
-          </div>
-          <div className="flex items-center gap-2.5 shrink-0 text-xs">
-            <Link
-              href="/moulvibazar"
-              className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#002B5B] font-bold transition-colors inline-flex items-center gap-1.5"
-            >
-              <MapPin size={13} className="text-[#008CFF]" />
-              <span>Moulvibazar Showroom</span>
-            </Link>
-            <Link
-              href="/shop"
-              className="px-4 py-2 rounded-xl bg-[#008CFF] hover:bg-blue-600 text-white font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
-            >
-              <span>Explore Products</span>
-              <ArrowRight size={13} />
-            </Link>
-          </div>
-        </div>
-
         {/* 1. Hero Section — Compact, Premium Image-Only Banner Carousel */}
         <section aria-label="Hero Promotions" className="w-full">
           <HeroCarousel banners={banners} />
@@ -441,6 +412,35 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* Visible Search Intent & NAP Header Banner */}
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-lg sm:text-2xl font-black text-[#002B5B] tracking-tight">
+              Computer &amp; Laptop Shop in Moulvibazar — NEED ELECTRO
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Shop genuine <strong>Computer, Laptop, Desktop PC &amp; Accessories in Moulvibazar</strong> (HP, Dell, Lenovo, monitors &amp; SSDs) with official warranty at{' '}
+              <span className="font-semibold text-[#002B5B]">{BUSINESS_INFO.fullAddress}</span>.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0 text-xs">
+            <Link
+              href="/moulvibazar"
+              className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#002B5B] font-bold transition-colors inline-flex items-center gap-1.5"
+            >
+              <MapPin size={13} className="text-[#008CFF]" />
+              <span>Moulvibazar Showroom</span>
+            </Link>
+            <Link
+              href="/shop"
+              className="px-4 py-2 rounded-xl bg-[#008CFF] hover:bg-blue-600 text-white font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <span>Explore Products</span>
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+        </div>
 
         {/* 6. Products Showcase with Interactive Tabs */}
         <section aria-label="Featured Products">
