@@ -11,6 +11,7 @@ import {
   OFFICIAL_CATEGORIES,
   resolveOfficialCategory,
   doesProductMatchOfficialCategory,
+  buildStrictCategoryWhere,
 } from '@/lib/officialCategories';
 import { CustomerHeader } from '@/src/components/customer/CustomerHeader';
 import { CustomerFooter } from '@/src/components/customer/CustomerFooter';
@@ -116,6 +117,24 @@ function extractSpecValue(specs: any, aliases: string[]): string | null {
   return null;
 }
 
+function buildOrderBy(sortParam: string): any[] {
+  switch (sortParam) {
+    case 'newest':
+      return [{ createdAt: 'desc' }];
+    case 'price-asc':
+      return [{ retailPrice: 'asc' }, { updatedAt: 'desc' }];
+    case 'price-desc':
+      return [{ retailPrice: 'desc' }, { updatedAt: 'desc' }];
+    case 'name-asc':
+      return [{ name: 'asc' }];
+    case 'name-desc':
+      return [{ name: 'desc' }];
+    case 'recommended':
+    default:
+      return [{ isFeatured: 'desc' }, { updatedAt: 'desc' }];
+  }
+}
+
 export async function generateMetadata({ searchParams }: ShopPageProps): Promise<Metadata> {
   const query = getParam(searchParams, 'q');
   const rawCategory = getParam(searchParams, 'category');
@@ -158,68 +177,202 @@ export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
   const sortParam = getParam(searchParams, 'sort') || 'recommended';
   const pageNum = Math.max(1, parseInt(getParam(searchParams, 'page') || '1', 10) || 1);
 
-  const minPrice = minPriceParam !== '' && Number.isFinite(Number(minPriceParam)) ? Math.max(0, Number(minPriceParam)) : null;
-  const maxPrice = maxPriceParam !== '' && Number.isFinite(Number(maxPriceParam)) ? Math.max(0, Number(maxPriceParam)) : null;
+  const minPrice =
+    minPriceParam !== '' && Number.isFinite(Number(minPriceParam))
+      ? Math.max(0, Number(minPriceParam))
+      : null;
+  const maxPrice =
+    maxPriceParam !== '' && Number.isFinite(Number(maxPriceParam))
+      ? Math.max(0, Number(maxPriceParam))
+      : null;
 
   const isCategoryRequested = Boolean(rawCategory && rawCategory.toLowerCase() !== 'all');
   const resolvedCategory = isCategoryRequested ? resolveOfficialCategory(rawCategory) : null;
   const isInvalidCategory = isCategoryRequested && !resolvedCategory;
 
   // Dynamic category-specific spec filters from URL
-  const specDefs = resolvedCategory ? (CATEGORY_SPEC_ALLOWLIST[resolvedCategory.slug] || []) : [];
+  const specDefs = resolvedCategory ? CATEGORY_SPEC_ALLOWLIST[resolvedCategory.slug] || [] : [];
   const activeSpecFilters: Record<string, string> = {};
   for (const def of specDefs) {
     const val = getParam(searchParams, def.key);
     if (val) activeSpecFilters[def.key] = val;
   }
+  const hasJsonSpecFilters = Boolean(conditionParam) || Object.keys(activeSpecFilters).length > 0;
 
-  // Fetch all published active/out-of-stock products once to compute accurate real facets & strict filtering
-  let allPublished: any[] = [];
+  const basePublishedWhere = {
+    status: { in: ['ACTIVE', 'OUT_OF_STOCK'] as any },
+    isPublished: true,
+  };
+
+  // Build strict SQL WHERE clauses for products
+  const categoryScopeClauses: any[] = [basePublishedWhere];
+  if (resolvedCategory) {
+    categoryScopeClauses.push(buildStrictCategoryWhere(resolvedCategory));
+  }
+  const categoryScopeWhere = { AND: categoryScopeClauses };
+
+  const productFilterClauses: any[] = [...categoryScopeClauses];
+
+  if (selectedBrands.length > 0) {
+    productFilterClauses.push({
+      OR: selectedBrands.map((b) => ({
+        brand: { equals: b, mode: 'insensitive' },
+      })),
+    });
+  }
+
+  if (minPrice !== null || maxPrice !== null) {
+    const priceCond: any = {};
+    if (minPrice !== null) priceCond.gte = minPrice;
+    if (maxPrice !== null) priceCond.lte = maxPrice;
+    productFilterClauses.push({ retailPrice: priceCond });
+  }
+
+  if (availability === 'in-stock') {
+    productFilterClauses.push({ currentStock: { gt: 0 } });
+  } else if (availability === 'out-of-stock') {
+    productFilterClauses.push({ currentStock: { lte: 0 } });
+  }
+
+  if (warrantyParam !== '' && Number.isFinite(Number(warrantyParam))) {
+    const wNum = Number(warrantyParam);
+    if (wNum === 0) {
+      productFilterClauses.push({
+        OR: [{ warrantyPeriodMonths: 0 }, { warrantyPeriodMonths: null }],
+      });
+    } else {
+      productFilterClauses.push({ warrantyPeriodMonths: wNum });
+    }
+  }
+
+  if (rawQuery) {
+    productFilterClauses.push({
+      OR: [
+        { name: { contains: rawQuery, mode: 'insensitive' } },
+        { brand: { contains: rawQuery, mode: 'insensitive' } },
+        { model: { contains: rawQuery, mode: 'insensitive' } },
+        { sku: { contains: rawQuery, mode: 'insensitive' } },
+        { category: { contains: rawQuery, mode: 'insensitive' } },
+        { description: { contains: rawQuery, mode: 'insensitive' } },
+      ],
+    });
+  }
+
+  const fullWhere = { AND: productFilterClauses };
+  const orderBy = buildOrderBy(sortParam);
+
+  let categoryGroups: { category: string; _count: { _all: number } }[] = [];
+  let facetRows: any[] = [];
+  let pageRows: any[] = [];
+  let totalCount = 0;
+
   try {
-    allPublished = await prisma.product.findMany({
-      where: {
-        status: { in: ['ACTIVE', 'OUT_OF_STOCK'] },
-        isPublished: true,
-      },
-      select: {
+    // 1. Always fetch lightweight SQL groupBy for all 24 category counts
+    const groupByPromise = prisma.product.groupBy({
+      by: ['category'],
+      where: basePublishedWhere,
+      _count: { _all: true },
+    });
+
+    if (isInvalidCategory) {
+      // STRICT: Never fall back to all products when category is invalid
+      categoryGroups = (await groupByPromise) as any;
+    } else {
+      // 2. Fetch lightweight facet rows scoped to the selected category (NO description/imageUrl!)
+      const facetPromise = prisma.product.findMany({
+        where: categoryScopeWhere,
+        select: {
+          brand: true,
+          retailPrice: true,
+          currentStock: true,
+          warrantyPeriodMonths: true,
+          specs: specDefs.length > 0 || Boolean(conditionParam),
+        },
+      });
+
+      const productSelect = {
         id: true,
         name: true,
         sku: true,
         category: true,
         brand: true,
         model: true,
-        description: true,
         imageUrl: true,
         retailPrice: true,
         emiPrice: true,
         currentStock: true,
         warrantyPeriodMonths: true,
-        specs: true,
-        isFeatured: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: [{ isFeatured: 'desc' }, { updatedAt: 'desc' }],
-    });
+        specs: hasJsonSpecFilters,
+      };
+
+      if (hasJsonSpecFilters) {
+        // When filtering by JSON specs/condition, fetch SQL-filtered rows and apply exact JSON filter
+        const [groups, fRows, candidateRows] = await Promise.all([
+          groupByPromise,
+          facetPromise,
+          prisma.product.findMany({
+            where: fullWhere,
+            select: productSelect,
+            orderBy,
+          }),
+        ]);
+        categoryGroups = groups as any;
+        facetRows = fRows;
+
+        const specFiltered = candidateRows.filter((p: any) => {
+          if (conditionParam) {
+            const cond = extractSpecValue(p.specs, ['condition', 'product condition']);
+            if (!cond || cond.toLowerCase() !== conditionParam.toLowerCase()) return false;
+          }
+          for (const def of specDefs) {
+            const expected = activeSpecFilters[def.key];
+            if (expected) {
+              const actual = extractSpecValue(p.specs, def.aliases);
+              if (!actual || actual.toLowerCase() !== expected.toLowerCase()) return false;
+            }
+          }
+          return true;
+        });
+
+        totalCount = specFiltered.length;
+        const safeP = Math.min(pageNum, Math.max(1, Math.ceil(totalCount / PAGE_SIZE)));
+        pageRows = specFiltered.slice((safeP - 1) * PAGE_SIZE, safeP * PAGE_SIZE);
+      } else {
+        // Fast SQL-native pagination: at most 24 rows transferred!
+        const [groups, fRows, countRes, pRows] = await Promise.all([
+          groupByPromise,
+          facetPromise,
+          prisma.product.count({ where: fullWhere }),
+          prisma.product.findMany({
+            where: fullWhere,
+            select: productSelect,
+            orderBy,
+            skip: (pageNum - 1) * PAGE_SIZE,
+            take: PAGE_SIZE,
+          }),
+        ]);
+        categoryGroups = groups as any;
+        facetRows = fRows;
+        totalCount = countRes;
+        pageRows = pRows;
+      }
+    }
   } catch (err) {
     console.error('Shop catalog query error:', err);
   }
 
-  // 1. Category counts across all 24 official categories (always accurate from real DB)
-  const categoryFacets = OFFICIAL_CATEGORIES.map((cat) => ({
-    name: cat.name,
-    slug: cat.slug,
-    count: allPublished.filter((p) => doesProductMatchOfficialCategory(p.category, cat)).length,
-  }));
+  // Compute all 24 official category counts from tiny groupBy result
+  const categoryFacets = OFFICIAL_CATEGORIES.map((cat) => {
+    let count = 0;
+    for (const g of categoryGroups) {
+      if (doesProductMatchOfficialCategory(g.category, cat)) {
+        count += Number(g._count?._all || 0);
+      }
+    }
+    return { name: cat.name, slug: cat.slug, count };
+  });
 
-  // 2. Scope strictly to selected category (NEVER fallback to all products if invalid!)
-  const categoryScoped = isInvalidCategory
-    ? []
-    : resolvedCategory
-    ? allPublished.filter((p) => doesProductMatchOfficialCategory(p.category, resolvedCategory))
-    : allPublished;
-
-  // 3. Build real DB facets from categoryScoped products
+  // Compute real DB facets from scoped facetRows
   const brandCountMap = new Map<string, number>();
   const warrantyCountMap = new Map<number, number>();
   const conditionCountMap = new Map<string, number>();
@@ -233,15 +386,24 @@ export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
     specValueMaps[def.key] = new Map<string, number>();
   }
 
-  for (const p of categoryScoped) {
+  for (const p of facetRows) {
     const b = (p.brand || '').trim();
     if (b) brandCountMap.set(b, (brandCountMap.get(b) || 0) + 1);
 
     const w = Number(p.warrantyPeriodMonths || 0);
     warrantyCountMap.set(w, (warrantyCountMap.get(w) || 0) + 1);
 
-    const cond = extractSpecValue(p.specs, ['condition', 'product condition']);
-    if (cond) conditionCountMap.set(cond, (conditionCountMap.get(cond) || 0) + 1);
+    if (p.specs) {
+      const cond = extractSpecValue(p.specs, ['condition', 'product condition']);
+      if (cond) conditionCountMap.set(cond, (conditionCountMap.get(cond) || 0) + 1);
+
+      for (const def of specDefs) {
+        const sv = extractSpecValue(p.specs, def.aliases);
+        if (sv) {
+          specValueMaps[def.key].set(sv, (specValueMaps[def.key].get(sv) || 0) + 1);
+        }
+      }
+    }
 
     if (Number(p.currentStock || 0) > 0) inStockCount++;
     else outOfStockCount++;
@@ -251,111 +413,23 @@ export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
       if (price < priceMinBound) priceMinBound = price;
       if (price > priceMaxBound) priceMaxBound = price;
     }
-
-    for (const def of specDefs) {
-      const sv = extractSpecValue(p.specs, def.aliases);
-      if (sv) {
-        specValueMaps[def.key].set(sv, (specValueMaps[def.key].get(sv) || 0) + 1);
-      }
-    }
   }
 
-  // 4. Apply all remaining filters strictly (Brand, Price, Availability, Warranty, Condition, Specs, Search)
-  const selectedBrandsLower = selectedBrands.map((b) => b.toLowerCase());
-  const queryLower = rawQuery.toLowerCase();
-
-  let filtered = categoryScoped.filter((p) => {
-    if (selectedBrandsLower.length > 0) {
-      const pb = (p.brand || '').trim().toLowerCase();
-      if (!selectedBrandsLower.includes(pb)) return false;
-    }
-
-    const price = Number(p.retailPrice || 0);
-    if (minPrice !== null && price < minPrice) return false;
-    if (maxPrice !== null && price > maxPrice) return false;
-
-    const stock = Number(p.currentStock || 0);
-    if (availability === 'in-stock' && stock <= 0) return false;
-    if (availability === 'out-of-stock' && stock > 0) return false;
-
-    if (warrantyParam !== '' && Number.isFinite(Number(warrantyParam))) {
-      if (Number(p.warrantyPeriodMonths || 0) !== Number(warrantyParam)) return false;
-    }
-
-    if (conditionParam) {
-      const cond = extractSpecValue(p.specs, ['condition', 'product condition']);
-      if (!cond || cond.toLowerCase() !== conditionParam.toLowerCase()) return false;
-    }
-
-    for (const def of specDefs) {
-      const expected = activeSpecFilters[def.key];
-      if (expected) {
-        const actual = extractSpecValue(p.specs, def.aliases);
-        if (!actual || actual.toLowerCase() !== expected.toLowerCase()) return false;
-      }
-    }
-
-    if (queryLower) {
-      const haystack = [
-        p.name,
-        p.brand,
-        p.model,
-        p.sku,
-        p.category,
-        p.description,
-        p.specs ? JSON.stringify(p.specs) : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      if (!haystack.includes(queryLower)) return false;
-    }
-
-    return true;
-  });
-
-  // 5. Apply Sorting
-  filtered = [...filtered].sort((a, b) => {
-    switch (sortParam) {
-      case 'newest':
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      case 'price-asc':
-        return Number(a.retailPrice || 0) - Number(b.retailPrice || 0);
-      case 'price-desc':
-        return Number(b.retailPrice || 0) - Number(a.retailPrice || 0);
-      case 'name-asc':
-        return String(a.name || '').localeCompare(String(b.name || ''));
-      case 'name-desc':
-        return String(b.name || '').localeCompare(String(a.name || ''));
-      case 'recommended':
-      default:
-        if (Boolean(b.isFeatured) !== Boolean(a.isFeatured)) {
-          return Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
-        }
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-    }
-  });
-
-  // 6. Paginate strictly AFTER filtering & sorting
-  const totalCount = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const safePage = Math.min(pageNum, totalPages);
-  const pageSlice = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const mappedProducts: ProductCardData[] = pageSlice.map((p) => ({
+  const mappedProducts: ProductCardData[] = pageRows.map((p) => ({
     id: p.id,
     name: p.name,
     sku: p.sku,
     category: p.category,
     brand: p.brand,
     model: p.model,
-    description: p.description,
     imageUrl: p.imageUrl,
     retailPrice: Number(p.retailPrice),
     emiPrice: p.emiPrice ? Number(p.emiPrice) : undefined,
     currentStock: p.currentStock,
     warrantyPeriodMonths: p.warrantyPeriodMonths || undefined,
-    specs: p.specs,
   }));
 
   const facets: ShopFacetData = {
