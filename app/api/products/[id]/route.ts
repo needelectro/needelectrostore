@@ -1,8 +1,10 @@
 // NEED ELECTRO ERP — Product Modification Route Handler
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, hasPermission } from '@/lib/auth';
 import { Prisma } from '@prisma/client';
+import { normalizeCategoryForStorage } from '@/lib/officialCategories';
 
 export async function PUT(
   req: NextRequest,
@@ -26,7 +28,7 @@ export async function PUT(
     where: { id: params.id },
     data: {
       ...(updates.name && { name: updates.name }),
-      ...(updates.category && { category: updates.category }),
+      ...(updates.category && { category: normalizeCategoryForStorage(updates.category) }),
       ...(updates.brand && { brand: updates.brand }),
       ...(updates.model !== undefined && { model: updates.model }),
       ...(updates.description !== undefined && { description: updates.description }),
@@ -44,6 +46,10 @@ export async function PUT(
       ...(updates.emiPrice !== undefined && { emiPrice: new Prisma.Decimal(updates.emiPrice) }),
     },
   });
+
+  try {
+    ['/shop', '/laptops', '/computers', '/cctv', '/computer-accessories', '/networking', '/electrical-products', '/smart-devices'].forEach((p) => revalidatePath(p));
+  } catch {}
 
   return NextResponse.json({ success: true, message: 'Product updated successfully' });
 }
@@ -92,6 +98,10 @@ export async function DELETE(
         },
       });
     });
+
+    try {
+      ['/shop', '/laptops', '/computers', '/cctv', '/computer-accessories', '/networking', '/electrical-products', '/smart-devices'].forEach((p) => revalidatePath(p));
+    } catch {}
 
     return NextResponse.json({ success: true, message: `Product ${product.name} deleted successfully.` });
   } catch (err: any) {

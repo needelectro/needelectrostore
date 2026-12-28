@@ -1,9 +1,15 @@
 // NEED ELECTRO ERP — Products & Inventory Catalog Engine
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, hasPermission } from '@/lib/auth';
 import { createProductSchema } from '@/lib/validations';
 import { Prisma } from '@prisma/client';
+import {
+  resolveOfficialCategory,
+  normalizeCategoryForStorage,
+  buildStrictCategoryWhere,
+} from '@/lib/officialCategories';
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth(req);
@@ -14,16 +20,27 @@ export async function GET(req: NextRequest) {
   const brand = searchParams.get('brand');
   const query = searchParams.get('query');
 
-  const where: any = {};
-  if (category && category !== 'ALL') where.category = category;
-  if (brand && brand !== 'ALL') where.brand = brand;
-  if (query) {
-    where.OR = [
-      { name: { contains: query, mode: 'insensitive' } },
-      { sku: { contains: query, mode: 'insensitive' } },
-      { model: { contains: query, mode: 'insensitive' } },
-    ];
+  const andClauses: any[] = [];
+  if (category && category.toUpperCase() !== 'ALL') {
+    const resolved = resolveOfficialCategory(category);
+    if (resolved) {
+      andClauses.push(buildStrictCategoryWhere(resolved));
+    } else {
+      andClauses.push({ category: { equals: category, mode: 'insensitive' } });
+    }
   }
+  if (brand && brand !== 'ALL') andClauses.push({ brand });
+  if (query) {
+    andClauses.push({
+      OR: [
+        { name: { contains: query, mode: 'insensitive' } },
+        { sku: { contains: query, mode: 'insensitive' } },
+        { model: { contains: query, mode: 'insensitive' } },
+      ],
+    });
+  }
+
+  const where = andClauses.length > 0 ? { AND: andClauses } : {};
 
   const products = await prisma.product.findMany({
     where,
@@ -70,7 +87,7 @@ export async function POST(req: NextRequest) {
           id: productId,
           name: productData.name,
           sku: productData.sku,
-          category: productData.category,
+          category: normalizeCategoryForStorage(productData.category),
           brand: productData.brand,
           model: productData.model,
           description: productData.description,
@@ -176,6 +193,10 @@ export async function POST(req: NextRequest) {
         console.warn('Image recovery trigger notice:', recoveryHookErr);
       }
     }
+
+    try {
+      ['/shop', '/laptops', '/computers', '/cctv', '/computer-accessories', '/networking', '/electrical-products', '/smart-devices'].forEach((p) => revalidatePath(p));
+    } catch {}
 
     return NextResponse.json({
       success: true,

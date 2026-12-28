@@ -9,6 +9,7 @@ import {
   getProductUrlPath,
   isLowQualityOrHotlinkedImage,
 } from '@/lib/seoConfig';
+import { resolveOfficialCategory, buildStrictCategoryWhere } from '@/lib/officialCategories';
 import { CustomerHeader } from '@/src/components/customer/CustomerHeader';
 import { CustomerFooter } from '@/src/components/customer/CustomerFooter';
 import { Breadcrumb } from '@/src/components/customer/Breadcrumb';
@@ -41,18 +42,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CctvPage() {
   let products: any[] = [];
   try {
+    const cctvCat = resolveOfficialCategory('cctv-camera')!;
     products = await prisma.product.findMany({
       where: {
-        OR: [
-          { category: { contains: 'cctv', mode: 'insensitive' } },
-          { category: { contains: 'security', mode: 'insensitive' } },
-          { name: { contains: 'camera', mode: 'insensitive' } },
-          { name: { contains: 'cctv', mode: 'insensitive' } },
-          { name: { contains: 'ezviz', mode: 'insensitive' } },
-          { name: { contains: 'dvr', mode: 'insensitive' } },
-          { name: { contains: 'nvr', mode: 'insensitive' } },
+        AND: [
+          buildStrictCategoryWhere(cctvCat),
+          { status: { in: ['ACTIVE', 'OUT_OF_STOCK'] } },
+          { isPublished: true },
         ],
-        status: { in: ['ACTIVE', 'OUT_OF_STOCK'] },
       },
       select: {
         id: true,

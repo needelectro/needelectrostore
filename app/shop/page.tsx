@@ -1,6 +1,5 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import {
   generateSeoMetadata,
@@ -8,23 +7,43 @@ import {
   getProductUrlPath,
   resolveCleanImageUrl,
 } from '@/lib/seoConfig';
+import {
+  resolveOfficialCategory,
+  buildStrictCategoryWhere,
+} from '@/lib/officialCategories';
 import { CustomerHeader } from '@/src/components/customer/CustomerHeader';
 import { CustomerFooter } from '@/src/components/customer/CustomerFooter';
 import { Breadcrumb } from '@/src/components/customer/Breadcrumb';
-import { ProductCard } from '@/src/components/customer/ProductCard';
-import {
-  Laptop, Monitor, Camera, Zap, Wifi, Smartphone,
-  Layers, ShieldCheck, Truck, CreditCard, ChevronRight, Sparkles
-} from 'lucide-react';
+import { ShopCatalogClient } from '@/src/components/customer/ShopCatalogClient';
+import type { ProductCardData } from '@/src/components/customer/ProductCard';
+import { Layers, ShieldCheck, Truck, CreditCard } from 'lucide-react';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
+
+const PAGE_SIZE = 24;
 
 interface ShopPageProps {
-  searchParams?: { q?: string };
+  searchParams?: { q?: string; category?: string; page?: string };
 }
 
 export async function generateMetadata({ searchParams }: ShopPageProps): Promise<Metadata> {
   const query = typeof searchParams?.q === 'string' ? searchParams.q.trim() : '';
+  const rawCategory = typeof searchParams?.category === 'string' ? searchParams.category.trim() : '';
+  const resolvedCategory = rawCategory ? resolveOfficialCategory(rawCategory) : null;
+
+  if (resolvedCategory) {
+    return generateSeoMetadata({
+      title: `${resolvedCategory.name} Price in Bangladesh | NEED ELECTRO`,
+      description: `Shop genuine ${resolvedCategory.name} in Bangladesh at NEED ELECTRO (MR Plaza, Shop No: 4, Kusumbag, Moulvibazar). Official warranty and nationwide delivery.`,
+      path: `/shop?category=${resolvedCategory.slug}`,
+      noIndex: Boolean(query),
+      keywords: [
+        `${resolvedCategory.name} price in Bangladesh`,
+        `${resolvedCategory.name} shop in Moulvibazar`,
+        'NEED ELECTRO',
+      ],
+    });
+  }
 
   return generateSeoMetadata({
     title: query
@@ -33,7 +52,7 @@ export async function generateMetadata({ searchParams }: ShopPageProps): Promise
     description:
       'Shop laptops, desktop PCs, monitors & computer accessories at NEED ELECTRO in Moulvibazar & across Bangladesh. Genuine products, official warranty & EMI.',
     path: '/shop',
-    noIndex: Boolean(query),
+    noIndex: Boolean(query) || Boolean(rawCategory),
     keywords: [
       'Computer shop in Moulvibazar',
       'Laptop shop in Moulvibazar',
@@ -47,60 +66,75 @@ export async function generateMetadata({ searchParams }: ShopPageProps): Promise
   });
 }
 
-const CATEGORY_LINKS = [
-  { name: 'Laptops & Notebooks', href: '/laptops', icon: Laptop, count: 'HP, Dell, Lenovo', color: 'from-blue-600 to-sky-500' },
-  { name: 'Desktops & Displays', href: '/computers', icon: Monitor, count: 'Custom & Branded PCs', color: 'from-indigo-600 to-blue-500' },
-  { name: 'CCTV & Security', href: '/cctv', icon: Camera, count: 'Hikvision & Dahua', color: 'from-cyan-600 to-teal-500' },
-  { name: 'Electrical & Switchgear', href: '/electrical-products', icon: Zap, count: 'Breakers, DB, Wiring', color: 'from-amber-500 to-orange-500' },
-  { name: 'Computer Accessories', href: '/computer-accessories', icon: Smartphone, count: 'RAM, SSD, Hubs', color: 'from-emerald-600 to-teal-500' },
-  { name: 'Networking & Routers', href: '/networking', icon: Wifi, count: 'Wi-Fi 6, Switches', color: 'from-violet-600 to-purple-500' },
-  { name: 'Smart Gadgets', href: '/smart-devices', icon: Sparkles, count: 'Smart Plugs & Audio', color: 'from-rose-500 to-pink-500' },
-];
-
-import { ShopCatalogClient } from '@/src/components/customer/ShopCatalogClient';
-import type { ProductCardData } from '@/src/components/customer/ProductCard';
-
 export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
   const rawQuery = typeof searchParams?.q === 'string' ? searchParams.q.trim() : '';
+  const rawCategory = typeof searchParams?.category === 'string' ? searchParams.category.trim() : '';
+  const pageNum = Math.max(1, parseInt(String(searchParams?.page || '1'), 10) || 1);
+
+  const isCategoryRequested = Boolean(rawCategory && rawCategory.toLowerCase() !== 'all');
+  const resolvedCategory = isCategoryRequested ? resolveOfficialCategory(rawCategory) : null;
+  const isInvalidCategory = isCategoryRequested && !resolvedCategory;
+
   let products: any[] = [];
-  try {
-    // Fetch active & published products (optionally filtered by ?q= search query)
-    products = await prisma.product.findMany({
-      where: {
-        status: { in: ['ACTIVE', 'OUT_OF_STOCK'] },
-        isPublished: true,
-        ...(rawQuery
-          ? {
-              OR: [
-                { name: { contains: rawQuery, mode: 'insensitive' } },
-                { brand: { contains: rawQuery, mode: 'insensitive' } },
-                { model: { contains: rawQuery, mode: 'insensitive' } },
-                { sku: { contains: rawQuery, mode: 'insensitive' } },
-                { category: { contains: rawQuery, mode: 'insensitive' } },
-                { description: { contains: rawQuery, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-      },
-      select: {
-        id: true,
-        name: true,
-        sku: true,
-        category: true,
-        brand: true,
-        model: true,
-        description: true,
-        imageUrl: true,
-        retailPrice: true,
-        emiPrice: true,
-        currentStock: true,
-        warrantyPeriodMonths: true,
-        specs: true,
-      },
-      orderBy: [{ isFeatured: 'desc' }, { updatedAt: 'desc' }],
-    });
-  } catch (err) {
-    console.error('Shop master query error:', err);
+  let totalCount = 0;
+
+  // CRITICAL: Never fall back to all products when an invalid category is requested.
+  if (!isInvalidCategory) {
+    try {
+      const andClauses: any[] = [
+        { status: { in: ['ACTIVE', 'OUT_OF_STOCK'] } },
+        { isPublished: true },
+      ];
+
+      if (resolvedCategory) {
+        andClauses.push(buildStrictCategoryWhere(resolvedCategory));
+      }
+
+      if (rawQuery) {
+        andClauses.push({
+          OR: [
+            { name: { contains: rawQuery, mode: 'insensitive' } },
+            { brand: { contains: rawQuery, mode: 'insensitive' } },
+            { model: { contains: rawQuery, mode: 'insensitive' } },
+            { sku: { contains: rawQuery, mode: 'insensitive' } },
+            { category: { contains: rawQuery, mode: 'insensitive' } },
+            { description: { contains: rawQuery, mode: 'insensitive' } },
+          ],
+        });
+      }
+
+      const where = { AND: andClauses };
+
+      const [rows, count] = await Promise.all([
+        prisma.product.findMany({
+          where,
+          select: {
+            id: true,
+            name: true,
+            sku: true,
+            category: true,
+            brand: true,
+            model: true,
+            description: true,
+            imageUrl: true,
+            retailPrice: true,
+            emiPrice: true,
+            currentStock: true,
+            warrantyPeriodMonths: true,
+            specs: true,
+          },
+          orderBy: [{ isFeatured: 'desc' }, { updatedAt: 'desc' }],
+          skip: (pageNum - 1) * PAGE_SIZE,
+          take: PAGE_SIZE,
+        }),
+        prisma.product.count({ where }),
+      ]);
+
+      products = rows;
+      totalCount = count;
+    } catch (err) {
+      console.error('Shop master query error:', err);
+    }
   }
 
   const mappedProducts: ProductCardData[] = products.map((p) => ({
@@ -119,15 +153,25 @@ export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
     specs: p.specs,
   }));
 
-  const breadcrumbs = [{ name: 'Shop All Products', path: '/shop' }];
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  const breadcrumbs = resolvedCategory
+    ? [
+        { name: 'Shop', path: '/shop' },
+        { name: resolvedCategory.name, path: `/shop?category=${resolvedCategory.slug}` },
+      ]
+    : [{ name: 'Shop All Products', path: '/shop' }];
 
   const catalogItemListSchema = buildItemListSchema({
-    name: rawQuery
+    name: resolvedCategory
+      ? `${resolvedCategory.name} — NEED ELECTRO Store`
+      : rawQuery
       ? `Search Results for "${rawQuery}" — NEED ELECTRO Store`
       : 'All Products Catalog — NEED ELECTRO Store',
-    description:
-      'Complete catalog of laptops, desktop computers, monitors, CCTV security systems, and computer accessories at NEED ELECTRO in Moulvibazar & across Bangladesh.',
-    url: '/shop',
+    description: resolvedCategory
+      ? `Genuine ${resolvedCategory.name} available at NEED ELECTRO in Moulvibazar & across Bangladesh.`
+      : 'Complete catalog of laptops, desktop computers, monitors, CCTV security systems, and computer accessories at NEED ELECTRO in Moulvibazar & across Bangladesh.',
+    url: resolvedCategory ? `/shop?category=${resolvedCategory.slug}` : '/shop',
     items: mappedProducts.map((p) => ({
       name: p.name,
       url: getProductUrlPath(p.name, p.sku),
@@ -138,6 +182,16 @@ export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
     })),
   });
 
+  const heading = isInvalidCategory
+    ? `Category Not Found: "${rawCategory}"`
+    : resolvedCategory && rawQuery
+    ? `${resolvedCategory.name} — Search "${rawQuery}"`
+    : resolvedCategory
+    ? `${resolvedCategory.name} Price in Bangladesh`
+    : rawQuery
+    ? `Search Results for "${rawQuery}"`
+    : 'Online Computer & Laptop Shop in Moulvibazar & BD';
+
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#002B5B] flex flex-col">
       <script
@@ -147,18 +201,24 @@ export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
       <CustomerHeader />
       <Breadcrumb items={breadcrumbs} />
 
-      {/* Hero Section — Clean & Mobile-Optimized */}
+      {/* Hero Section */}
       <section className="py-6 sm:py-10 px-3 sm:px-4 md:px-6 bg-gradient-to-br from-white via-[#F4F6F8] to-[#EAF4FF] border-b border-slate-200/80">
         <div className="max-w-7xl 2xl:max-w-[1600px] 3xl:max-w-[2000px] 4xl:max-w-[2400px] mx-auto space-y-2.5 sm:space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-[#EAF4FF] border border-[#008CFF]/20 text-[#008CFF]">
             <Layers size={13} />
-            <span>Official NEED ELECTRO Storefront — {mappedProducts.length} Products Available</span>
+            <span>
+              {resolvedCategory
+                ? `${resolvedCategory.name} — ${totalCount} ${totalCount === 1 ? 'Product' : 'Products'} Available`
+                : `Official NEED ELECTRO Storefront — ${totalCount} ${totalCount === 1 ? 'Product' : 'Products'} Available`}
+            </span>
           </div>
           <h1 className="text-xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-[#002B5B] tracking-tight leading-tight">
-            {rawQuery ? `Search Results for "${rawQuery}"` : 'Online Computer & Laptop Shop in Moulvibazar & BD'}
+            {heading}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
-            Explore our live catalog of laptops, desktop PCs, monitors, CCTV cameras, and computer accessories. 100% genuine products with official warranty from our Moulvibazar showroom and doorstep COD across Bangladesh.
+            {resolvedCategory
+              ? `Showing verified ${resolvedCategory.name} products from NEED ELECTRO (MR Plaza, Shop No: 4, Kusumbag, Moulvibazar) with official warranty and nationwide delivery across all 64 districts.`
+              : 'Explore our live catalog of laptops, desktop PCs, monitors, CCTV cameras, and computer accessories. 100% genuine products with official warranty from our Moulvibazar showroom and doorstep COD across Bangladesh.'}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] sm:text-xs text-slate-600">
@@ -178,9 +238,18 @@ export default async function ShopMasterPage({ searchParams }: ShopPageProps) {
         </div>
       </section>
 
-      {/* Main Catalog with Interactive Client Filtering */}
+      {/* Main Catalog */}
       <main className="max-w-7xl 2xl:max-w-[1600px] 3xl:max-w-[2000px] 4xl:max-w-[2400px] mx-auto w-full px-3 sm:px-4 md:px-6 lg:px-8 py-6 sm:py-8 pb-16 flex-1">
-        <ShopCatalogClient initialProducts={mappedProducts} searchQuery={rawQuery} />
+        <ShopCatalogClient
+          initialProducts={mappedProducts}
+          searchQuery={rawQuery}
+          activeCategoryName={resolvedCategory?.name}
+          activeCategorySlug={resolvedCategory?.slug}
+          invalidCategory={isInvalidCategory ? rawCategory : undefined}
+          totalCount={totalCount}
+          currentPage={pageNum}
+          totalPages={totalPages}
+        />
       </main>
 
       <CustomerFooter />

@@ -9,6 +9,7 @@ import {
   getProductUrlPath,
   isLowQualityOrHotlinkedImage,
 } from '@/lib/seoConfig';
+import { resolveOfficialCategory, buildStrictCategoryWhere } from '@/lib/officialCategories';
 import { CustomerHeader } from '@/src/components/customer/CustomerHeader';
 import { CustomerFooter } from '@/src/components/customer/CustomerFooter';
 import { Breadcrumb } from '@/src/components/customer/Breadcrumb';
@@ -41,55 +42,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LaptopsPage() {
-  // Fetch real laptops from Prisma
+  // Strictly fetch published Laptop products by official category assignment
   let laptops: any[] = [];
   try {
+    const laptopCat = resolveOfficialCategory('laptop')!;
     laptops = await prisma.product.findMany({
       where: {
         AND: [
-          {
-            OR: [
-              { category: { contains: 'laptop', mode: 'insensitive' } },
-              { category: { contains: 'notebook', mode: 'insensitive' } },
-              { category: { contains: 'macbook', mode: 'insensitive' } },
-              { category: { contains: 'chromebook', mode: 'insensitive' } },
-              { name: { contains: 'laptop', mode: 'insensitive' } },
-              { name: { contains: 'elitebook', mode: 'insensitive' } },
-              { name: { contains: 'thinkpad', mode: 'insensitive' } },
-              { name: { contains: 'latitude', mode: 'insensitive' } },
-              { name: { contains: 'chromebook', mode: 'insensitive' } },
-              { name: { contains: 'macbook', mode: 'insensitive' } },
-              { name: { contains: 'probook', mode: 'insensitive' } },
-            ],
-          },
-          {
-            NOT: [
-              { category: { contains: 'accessori', mode: 'insensitive' } },
-              { category: { contains: 'accessory', mode: 'insensitive' } },
-              { category: { contains: 'computer accessories', mode: 'insensitive' } },
-              { category: { contains: 'charger', mode: 'insensitive' } },
-              { category: { contains: 'cable', mode: 'insensitive' } },
-              { category: { contains: 'mouse', mode: 'insensitive' } },
-              { category: { contains: 'keyboard', mode: 'insensitive' } },
-              { category: { contains: 'cctv', mode: 'insensitive' } },
-              { category: { contains: 'networking', mode: 'insensitive' } },
-              { category: { contains: 'router', mode: 'insensitive' } },
-              { category: { contains: 'electrical', mode: 'insensitive' } },
-              { category: { contains: 'desktop', mode: 'insensitive' } },
-              { category: { contains: 'computer', mode: 'insensitive' } },
-              { name: { contains: 'mouse', mode: 'insensitive' } },
-              { name: { contains: 'keyboard', mode: 'insensitive' } },
-              { name: { contains: 'headset', mode: 'insensitive' } },
-              { name: { contains: 'headphone', mode: 'insensitive' } },
-              { name: { contains: 'charger', mode: 'insensitive' } },
-              { name: { contains: 'adapter', mode: 'insensitive' } },
-              { name: { contains: 'power bank', mode: 'insensitive' } },
-              { name: { contains: 'pc setup', mode: 'insensitive' } },
-              { sku: { startsWith: 'SKU-ACC-' } },
-            ],
-          },
+          buildStrictCategoryWhere(laptopCat),
+          { status: { in: ['ACTIVE', 'OUT_OF_STOCK'] } },
+          { isPublished: true },
         ],
-        status: { in: ['ACTIVE', 'OUT_OF_STOCK'] },
       },
       select: {
         id: true,
