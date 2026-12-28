@@ -196,98 +196,98 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
 
 
-        {/* Navigation List */}
+        {/* Navigation List — STRICT RBAC: Only authorized modules & non-empty groups appear */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '1rem 0.75rem' }}>
-          {navGroups.map((group, gIdx) => (
-            <div key={gIdx} style={{ marginBottom: '1.25rem' }}>
-              <div style={{
-                fontSize: '0.6875rem',
-                fontWeight: '700',
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                color: 'var(--text-muted)',
-                padding: '0 0.75rem',
-                marginBottom: '0.4rem'
-              }}>
-                {group.group}
-              </div>
+          {navGroups
+            .map((group) => ({
+              ...group,
+              items: group.items.filter(
+                (item) => item.id === 'user_profile' || hasPermission(item.id)
+              ),
+            }))
+            .filter((group) => group.items.length > 0)
+            .map((group, gIdx) => (
+              <div key={gIdx} style={{ marginBottom: '1.25rem' }}>
+                <div style={{
+                  fontSize: '0.6875rem',
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: 'var(--text-muted)',
+                  padding: '0 0.75rem',
+                  marginBottom: '0.4rem'
+                }}>
+                  {group.group}
+                </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                {group.items.map(item => {
-                  const Icon = item.icon;
-                  const isActive = activeModule === item.id;
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeModule === item.id;
 
-                  const isAllowed = hasPermission(item.id);
-
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        if (item.id === 'user_profile') {
-                          setShowProfileModal(true);
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => {
+                          if (item.id === 'user_profile') {
+                            setShowProfileModal(true);
+                            onClose();
+                            return;
+                          }
+                          setActiveModule(item.id);
                           onClose();
-                          return;
-                        }
-                        setActiveModule(item.id);
-                        onClose();
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '0.6rem 0.75rem',
-                        borderRadius: 'var(--radius-md)',
-                        background: isActive 
-                          ? 'var(--bg-active)' 
-                          : item.highlight 
-                            ? 'rgba(37, 99, 235, 0.08)' 
-                            : 'transparent',
-                        border: '1px solid',
-                        borderColor: isActive ? 'var(--brand-primary)' : 'transparent',
-                        color: isActive 
-                          ? 'var(--brand-primary)' 
-                          : item.highlight 
-                            ? 'var(--text-primary)' 
-                            : 'var(--text-secondary)',
-                        fontWeight: isActive ? '700' : '500',
-                        fontSize: '0.84rem',
-                        cursor: 'pointer',
-                        transition: 'all var(--transition-fast)',
-                        textAlign: 'left',
-                        opacity: isAllowed ? 1 : 0.65
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <Icon size={18} color={isActive ? 'var(--brand-primary)' : item.highlight ? '#38bdf8' : 'currentColor'} />
-                        <span>{item.label}</span>
-                      </div>
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '0.6rem 0.75rem',
+                          borderRadius: 'var(--radius-md)',
+                          background: isActive
+                            ? 'var(--bg-active)'
+                            : item.highlight
+                              ? 'rgba(37, 99, 235, 0.08)'
+                              : 'transparent',
+                          border: '1px solid',
+                          borderColor: isActive ? 'var(--brand-primary)' : 'transparent',
+                          color: isActive
+                            ? 'var(--brand-primary)'
+                            : item.highlight
+                              ? 'var(--text-primary)'
+                              : 'var(--text-secondary)',
+                          fontWeight: isActive ? '700' : '500',
+                          fontSize: '0.84rem',
+                          cursor: 'pointer',
+                          transition: 'all var(--transition-fast)',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <Icon size={18} color={isActive ? 'var(--brand-primary)' : item.highlight ? '#38bdf8' : 'currentColor'} />
+                          <span>{item.label}</span>
+                        </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        {!isAllowed && (
-                          <span title="Restricted for your role" style={{ opacity: 0.8 }}>
-                            <Lock size={12} color="var(--text-muted)" />
-                          </span>
-                        )}
-                        {item.badge !== undefined && isAllowed && (
-                          <span style={{
-                            background: item.badgeColor || '#ef4444',
-                            color: '#ffffff',
-                            borderRadius: '99px',
-                            padding: '1px 6px',
-                            fontSize: '0.65rem',
-                            fontWeight: 'bold'
-                          }}>
-                            {item.badge}
-                          </span>
-                        )}
-                        {isActive && <ChevronRight size={14} color="var(--brand-primary)" />}
-                      </div>
-                    </button>
-                  );
-                })}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          {item.badge !== undefined && (
+                            <span style={{
+                              background: item.badgeColor || '#ef4444',
+                              color: '#ffffff',
+                              borderRadius: '99px',
+                              padding: '1px 6px',
+                              fontSize: '0.65rem',
+                              fontWeight: 'bold'
+                            }}>
+                              {item.badge}
+                            </span>
+                          )}
+                          {isActive && <ChevronRight size={14} color="var(--brand-primary)" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
         </div>
       </aside>
 

@@ -29,12 +29,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const todayStr = new Date().toISOString().split('T')[0];
   const currentMonth = todayStr.substring(0, 7);
 
-  // Role permissions
+  // Dynamic Permission-Driven Visibility (No hardcoded role bypasses)
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
-  const isManager = currentUser?.role === 'MANAGER' || isSuperAdmin;
-  const isAccountant = currentUser?.role === 'ACCOUNTANT' || isSuperAdmin;
-  const canViewFinance = isSuperAdmin || isManager || isAccountant;
-  const canViewInvestments = isSuperAdmin || isAccountant;
+  const canViewFinance = isSuperAdmin || hasPermission('accounting') || hasPermission('cash_management') || hasPermission('dashboard.view_profit');
+  const canViewInvestments = isSuperAdmin || hasPermission('accounting.manage_investments');
 
   // 1. Real-Time Financial & Sales Calculations
   const todaySalesList = useMemo(() => sales.filter(s => s.date === todayStr || s.createdAt?.startsWith(todayStr)), [sales, todayStr]);

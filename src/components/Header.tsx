@@ -26,11 +26,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch, onNavigateToModule
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
-  // Compute live notifications
-  const overdueEmi = emiAccounts.filter(e => e.installments.some(i => i.status === 'OVERDUE'));
-  const dueTodayEmi = emiAccounts.filter(e => e.installments.some(i => i.status === 'DUE_TODAY'));
-  const lowStockProds = products.filter(p => p.currentStock <= p.minStock);
-  const pendingJobs = services.filter(s => s.status === 'Pending');
+  // Compute live notifications strictly for modules the user is authorized to view
+  const overdueEmi = hasPermission('emi') ? emiAccounts.filter(e => e.installments.some(i => i.status === 'OVERDUE')) : [];
+  const dueTodayEmi = hasPermission('emi') ? emiAccounts.filter(e => e.installments.some(i => i.status === 'DUE_TODAY')) : [];
+  const lowStockProds = hasPermission('inventory') ? products.filter(p => p.currentStock <= p.minStock) : [];
+  const pendingJobs = hasPermission('service') ? services.filter(s => s.status === 'Pending') : [];
 
   const totalNotifications = overdueEmi.length + dueTodayEmi.length + lowStockProds.length + pendingJobs.length;
 
@@ -205,23 +205,25 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch, onNavigateToModule
           </button>
         )}
 
-        {/* Quick New Sale POS Shortcut */}
-        <button 
-          className="btn btn-primary btn-sm header-pos-btn"
-          onClick={() => onNavigateToModule('pos')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            padding: '0.35rem 0.65rem',
-            fontSize: '0.8rem',
-            fontWeight: '600',
-            flexShrink: 0
-          }}
-        >
-          <ShoppingCart size={15} style={{ flexShrink: 0 }} />
-          <span className="pos-btn-text">POS Terminal</span>
-        </button>
+        {/* Quick New Sale POS Shortcut — only visible if user has POS/sales.create permission */}
+        {hasPermission('pos') && (
+          <button 
+            className="btn btn-primary btn-sm header-pos-btn"
+            onClick={() => onNavigateToModule('pos')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.35rem 0.65rem',
+              fontSize: '0.8rem',
+              fontWeight: '600',
+              flexShrink: 0
+            }}
+          >
+            <ShoppingCart size={15} style={{ flexShrink: 0 }} />
+            <span className="pos-btn-text">POS Terminal</span>
+          </button>
+        )}
 
       </div>
 

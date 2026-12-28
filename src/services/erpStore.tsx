@@ -633,42 +633,75 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // -------------------------------------------------------------
-  // PRODUCTION AUTHENTICATION & DATABASE-DRIVEN RBAC (MODULE.ACTION)
+  // PRODUCTION AUTHENTICATION & STRICT DATABASE-DRIVEN RBAC
+  // Core Rule: No Permission = No Visibility = No Access
   // -------------------------------------------------------------
   const hasPermission = (moduleOrPermission: string): boolean => {
     if (!authSession.isAuthenticated) return false;
-    
+
+    const target = moduleOrPermission.toLowerCase().trim();
+    if (target === 'user_profile') return true;
+
     // Super Admin has unrestricted, permanent master access
     if (currentUser.role === 'SUPER_ADMIN') return true;
 
-    // Look up database-driven role
-    const userRole = roles.find(r => r.code === currentUser.role || r.id === currentUser.roleId || r.name.toLowerCase() === currentUser.role.toLowerCase());
-    const assignedPermissions = userRole?.permissions || [];
+    // Look up database-driven role permissions
+    const userRole = roles.find(
+      (r) =>
+        r.code === currentUser.role ||
+        r.id === currentUser.roleId ||
+        r.name.toLowerCase() === currentUser.role.toLowerCase()
+    );
+    const rolePermissions: string[] = Array.isArray(userRole?.permissions)
+      ? userRole.permissions
+      : [];
+    const directUserPermissions: string[] = Array.isArray((currentUser as any).permissions)
+      ? (currentUser as any).permissions
+      : [];
+    const revokedPermissions: string[] = Array.isArray((currentUser as any).revokedPermissions)
+      ? (currentUser as any).revokedPermissions
+      : [];
+
+    const assignedPermissions = Array.from(new Set([...rolePermissions, ...directUserPermissions]))
+      .map((p) => String(p).toLowerCase().trim())
+      .filter((p) => !revokedPermissions.map((r) => String(r).toLowerCase().trim()).includes(p));
+
+    // Explicit revocation always overrides granted permissions
+    if (revokedPermissions.some((r) => r.toLowerCase().trim() === target)) {
+      return false;
+    }
 
     if (assignedPermissions.includes('*')) return true;
 
-    const target = moduleOrPermission.toLowerCase().trim();
-
-    // Direct match or wildcard module match (e.g., 'sales.create' or 'sales.*')
+    // Granular action check (e.g., 'products.create', 'sales.void', 'dashboard.view_profit')
     if (target.includes('.')) {
       const [mod] = target.split('.');
       if (assignedPermissions.includes(`${mod}.*`)) return true;
       return assignedPermissions.includes(target);
     }
 
-    // High-level module check for navigation & sidebar routing (e.g. 'pos', 'sales', 'emi', 'accounting')
-    return assignedPermissions.some(perm => {
-      if (perm === target) return true;
-      if (perm.startsWith(`${target}.`)) return true;
-      if (target === 'pos' && (perm.startsWith('sales.') || perm === 'pos.view')) return true;
-      if (target === 'quotations' && (perm.startsWith('quotations.') || perm.startsWith('sales.') || perm === 'quotations')) return true;
-      if (target === 'inventory' && (perm.startsWith('inventory.') || perm.startsWith('products.'))) return true;
-      if (target === 'accounting' && (perm.startsWith('accounting.') || perm.startsWith('financial.'))) return true;
-      if (target === 'service' && (perm.startsWith('services.') || perm.startsWith('service.'))) return true;
-      if (target === 'warranty' && perm.startsWith('warranty.')) return true;
-      if (target === 'ledgers' && (perm.startsWith('accounting.') || perm.startsWith('customers.') || perm.startsWith('suppliers.'))) return true;
-      if (target === 'cash_management' && (perm.startsWith('cash.') || perm.startsWith('accounting.') || perm.startsWith('financial.') || perm === 'cash_management')) return true;
-      if ((target === 'control_center' || target === 'seo_management' || target === 'guides_cms' || target === 'gallery_updates' || target === 'website_management') && (perm.startsWith('settings.') || perm === 'control_center' || perm === 'settings' || perm === 'guides_cms' || perm === 'gallery_updates' || perm === 'website_management')) return true;
+    // Strict module-level visibility check (zero cross-module escalation)
+    return assignedPermissions.some((perm) => {
+      if (perm === target || perm === `${target}.*` || perm.startsWith(`${target}.`)) return true;
+      if (target === 'pos' && (perm === 'sales.create' || perm === 'sales.*' || perm === 'pos.view')) return true;
+      if (target === 'returns' && (perm === 'sales.return' || perm === 'returns.view' || perm.startsWith('returns.'))) return true;
+      if (target === 'cash_management' && (perm.startsWith('cash.') || perm === 'cash_management')) return true;
+      if (target === 'ledgers' && (perm.startsWith('accounting.') || perm === 'ledgers.view')) return true;
+      if (target === 'service' && (perm.startsWith('service.') || perm.startsWith('services.'))) return true;
+      if (target === 'website_orders' && (perm.startsWith('sales.') || perm.startsWith('orders.') || perm === 'website_orders')) return true;
+      if (target === 'seo_management' && (perm.startsWith('seo.') || perm === 'seo_management')) return true;
+      if (
+        (target === 'control_center' ||
+          target === 'website_management' ||
+          target === 'banners' ||
+          target === 'guides_cms' ||
+          target === 'gallery_updates' ||
+          target === 'legal_templates' ||
+          target === 'product_reviews') &&
+        (perm === 'control_center.manage' || perm === 'settings.manage' || perm === target)
+      ) {
+        return true;
+      }
       return false;
     });
   };
