@@ -2,6 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import {
+  getDefaultManagedSocialLinks,
+  SOCIAL_BRAND_STYLES,
+  ManagedSocialLinkConfig,
+} from '@/lib/footerConfig';
+import {
   Globe, LayoutDashboard, Sparkles, Image as ImageIcon,
   FileText, Tag, Navigation, Settings, Plus, Edit2, Trash2,
   CheckCircle2, AlertTriangle, AlertCircle, RefreshCw, Eye,
@@ -1258,89 +1263,231 @@ export const WebsiteManagementHub: React.FC<WebsiteManagementHubProps> = ({ onNa
       {/* ------------------------------------------------------------- */}
       {/* SUB-SECTION F: NAVIGATION & FOOTER                            */}
       {/* ------------------------------------------------------------- */}
-      {activeTab === 'navigation' && (
-        <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.5rem' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: '0 0 1rem 0' }}>
-              Header &amp; Public Social Links
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
-                  Facebook Page URL
-                </label>
-                <input
-                  type="text"
-                  value={webSettings.facebookUrl || ''}
-                  onChange={(e) => setWebSettings({ ...webSettings, facebookUrl: e.target.value })}
-                  placeholder="https://facebook.com/needelectro"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+      {activeTab === 'navigation' && (() => {
+        const socialLinks: ManagedSocialLinkConfig[] = getDefaultManagedSocialLinks(webSettings);
+
+        const updateSocialItem = (
+          platform: ManagedSocialLinkConfig['platform'],
+          patch: Partial<ManagedSocialLinkConfig>
+        ) => {
+          const nextLinks = socialLinks.map((item) =>
+            item.platform === platform ? { ...item, ...patch } : item
+          );
+          const nextSettings: any = {
+            ...webSettings,
+            footerConfig: {
+              ...(webSettings.footerConfig || {}),
+              socialLinks: nextLinks,
+            },
+          };
+          if (platform === 'Facebook' && patch.url !== undefined) nextSettings.facebookUrl = patch.url;
+          if (platform === 'YouTube' && patch.url !== undefined) nextSettings.youtubeUrl = patch.url;
+          if (platform === 'LinkedIn' && patch.url !== undefined) nextSettings.linkedinUrl = patch.url;
+          setWebSettings(nextSettings);
+        };
+
+        return (
+          <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            {/* Live Social Channels & Brand Color Manager */}
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>
+                    Social Media Channels &amp; Brand Colors
+                  </h3>
+                  <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+                    Enable or disable footer social icons, edit their links, and use official brand colors or pick custom colors.
+                  </p>
+                </div>
+
+                {/* Live Storefront Preview */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', borderRadius: '10px', background: 'var(--bg-card-muted)', border: '1px solid var(--border-color)' }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', marginRight: '4px' }}>Live Preview:</span>
+                  {socialLinks.filter((s) => s.enabled && s.url).map((s) => {
+                    const bg = s.useBrandColor ? SOCIAL_BRAND_STYLES[s.platform].background : s.customColor;
+                    return (
+                      <span
+                        key={s.platform}
+                        title={`${s.platform} (${s.useBrandColor ? 'Official Brand Color' : s.customColor})`}
+                        style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '8px',
+                          background: bg,
+                          color: '#ffffff',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '0.7rem',
+                          fontWeight: 800,
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.18)',
+                        }}
+                      >
+                        {s.platform.slice(0, 2).toUpperCase()}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
-                  YouTube Channel URL
-                </label>
-                <input
-                  type="text"
-                  value={webSettings.youtubeUrl || ''}
-                  onChange={(e) => setWebSettings({ ...webSettings, youtubeUrl: e.target.value })}
-                  placeholder="https://youtube.com/@needelectro"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
-              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+                {socialLinks.map((item) => {
+                  const brandInfo = SOCIAL_BRAND_STYLES[item.platform];
+                  const activeBg = item.useBrandColor ? brandInfo.background : item.customColor;
+                  return (
+                    <div
+                      key={item.platform}
+                      style={{
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '10px',
+                        padding: '1rem',
+                        background: 'var(--bg-card-muted)',
+                        opacity: item.enabled ? 1 : 0.65,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.75rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <span
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '8px',
+                              background: activeBg,
+                              color: '#fff',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.68rem',
+                              fontWeight: 800,
+                            }}
+                          >
+                            {item.platform.slice(0, 2).toUpperCase()}
+                          </span>
+                          <span style={{ fontWeight: 800, fontSize: '0.9rem' }}>{item.platform}</span>
+                        </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
-                  WhatsApp Direct Support Number
-                </label>
-                <input
-                  type="text"
-                  value={webSettings.whatsappNumber || ''}
-                  onChange={(e) => setWebSettings({ ...webSettings, whatsappNumber: e.target.value })}
-                  placeholder="+8801733983752"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
-              </div>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={item.enabled}
+                            onChange={(e) => updateSocialItem(item.platform, { enabled: e.target.checked })}
+                          />
+                          <span>{item.enabled ? 'Visible' : 'Hidden'}</span>
+                        </label>
+                      </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
-                  Customer Support Email
-                </label>
-                <input
-                  type="text"
-                  value={webSettings.supportEmail || ''}
-                  onChange={(e) => setWebSettings({ ...webSettings, supportEmail: e.target.value })}
-                  placeholder="contact.amdadur@gmail.com"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
-                />
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, marginBottom: '4px', color: 'var(--text-secondary)' }}>
+                          Profile / Channel URL (HTTPS)
+                        </label>
+                        <input
+                          type="url"
+                          value={item.url}
+                          onChange={(e) => updateSocialItem(item.platform, { url: e.target.value })}
+                          placeholder={`https://${item.platform.toLowerCase()}.com/needelectro`}
+                          style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={item.useBrandColor}
+                            onChange={(e) =>
+                              updateSocialItem(item.platform, {
+                                useBrandColor: e.target.checked,
+                                customColor: e.target.checked ? brandInfo.hex : item.customColor,
+                              })
+                            }
+                          />
+                          <span>Official Brand Color</span>
+                        </label>
+
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <input
+                            type="color"
+                            value={item.customColor}
+                            disabled={item.useBrandColor}
+                            onChange={(e) =>
+                              updateSocialItem(item.platform, {
+                                useBrandColor: false,
+                                customColor: e.target.value,
+                              })
+                            }
+                            style={{ width: '32px', height: '26px', border: 'none', background: 'transparent', cursor: item.useBrandColor ? 'not-allowed' : 'pointer' }}
+                          />
+                          <span style={{ fontSize: '0.7rem', fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
+                            {item.useBrandColor ? brandInfo.hex : item.customColor}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          </div>
 
-          <button
-            type="submit"
-            style={{
-              padding: '12px 24px',
-              borderRadius: '8px',
-              background: '#008CFF',
-              color: '#fff',
-              border: 'none',
-              fontWeight: 800,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              alignSelf: 'flex-start',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
-          >
-            <Save size={16} />
-            <span>Update Navigation &amp; Links</span>
-          </button>
-        </form>
-      )}
+            {/* Direct Contact Links */}
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.5rem' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: '0 0 1rem 0' }}>
+                Direct Support Contact Details
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
+                    WhatsApp Direct Support Number
+                  </label>
+                  <input
+                    type="text"
+                    value={webSettings.whatsappNumber || ''}
+                    onChange={(e) => setWebSettings({ ...webSettings, whatsappNumber: e.target.value })}
+                    placeholder="+8801733983752"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '4px' }}>
+                    Customer Support Email
+                  </label>
+                  <input
+                    type="text"
+                    value={webSettings.supportEmail || ''}
+                    onChange={(e) => setWebSettings({ ...webSettings, supportEmail: e.target.value })}
+                    placeholder="contact.amdadur@gmail.com"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              style={{
+                padding: '12px 24px',
+                borderRadius: '8px',
+                background: '#008CFF',
+                color: '#fff',
+                border: 'none',
+                fontWeight: 800,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                alignSelf: 'flex-start',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              <Save size={16} />
+              <span>Save Social Channels &amp; Brand Colors</span>
+            </button>
+          </form>
+        );
+      })()}
 
       {/* ------------------------------------------------------------- */}
       {/* SUB-SECTION G: STOREFRONT SETTINGS                            */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   MapPin, Phone, Clock, ExternalLink, ChevronRight,
@@ -8,7 +8,13 @@ import {
   CreditCard, Globe, CheckCircle2, ShoppingBag, Wrench, HelpCircle
 } from 'lucide-react';
 import { BUSINESS_INFO } from '@/lib/seoConfig';
-import { FOOTER_SETTINGS, getVerifiedSocialLinks, SocialLink } from '@/lib/footerConfig';
+import {
+  FOOTER_SETTINGS,
+  getVerifiedSocialLinks,
+  resolvePublicSocialLinks,
+  SOCIAL_BRAND_STYLES,
+  SocialLink,
+} from '@/lib/footerConfig';
 import { useLanguage } from '@/src/services/languageContext';
 
 // Verified Social Icon SVGs
@@ -38,13 +44,42 @@ const SocialPlatformIcon: React.FC<{ platform: SocialLink['platform'] }> = ({ pl
           <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
         </svg>
       );
+    case 'WhatsApp':
+      return (
+        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zm-8.46 18.32h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.9 6.99c0 5.46-4.44 9.9-9.87 9.9zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.08 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z" />
+        </svg>
+      );
+    case 'TikTok':
+      return (
+        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+        </svg>
+      );
   }
 };
 
 export const CustomerFooter: React.FC = () => {
   const { t, isBangla } = useLanguage();
-  const verifiedSocials = getVerifiedSocialLinks();
+  const [verifiedSocials, setVerifiedSocials] = useState<SocialLink[]>(() => getVerifiedSocialLinks());
   const currentYear = new Date().getFullYear();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/website-settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!active || !payload?.success || !payload?.data) return;
+        const resolved = resolvePublicSocialLinks(payload.data);
+        if (resolved.length > 0) {
+          setVerifiedSocials(resolved);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <footer className="bg-[#F4F6F8] dark:bg-[#071328] text-[#334155] dark:text-slate-300 border-t border-slate-200/90 dark:border-slate-800 pt-12 pb-20 md:pb-8 transition-colors">
@@ -348,20 +383,29 @@ export const CustomerFooter: React.FC = () => {
               )}
             </p>
 
-            {/* Social Icons with Accessible Touch Targets (min 44x44px) */}
+            {/* Social Icons with Official Brand Colors & Accessible Touch Targets (min 44x44px) */}
             <div className="flex items-center flex-wrap gap-2.5 pt-1">
-              {verifiedSocials.map((link) => (
-                <a
-                  key={link.platform}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={isBangla ? link.ariaLabel.bn : link.ariaLabel.en}
-                  className="w-11 h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-[#002B5B] dark:text-slate-200 hover:text-[#008CFF] dark:hover:text-[#008CFF] hover:border-[#008CFF] dark:hover:border-[#008CFF] hover:shadow-md hover:scale-105 transition-all flex items-center justify-center focus:outline-hidden focus:ring-2 focus:ring-[#008CFF]/50"
-                >
-                  <SocialPlatformIcon platform={link.platform} />
-                </a>
-              ))}
+              {verifiedSocials.map((link) => {
+                const brandStyle = SOCIAL_BRAND_STYLES[link.platform];
+                const bg =
+                  link.useBrandColor !== false
+                    ? brandStyle.background
+                    : link.brandColor || brandStyle.hex;
+                return (
+                  <a
+                    key={link.platform}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={link.platform}
+                    aria-label={isBangla ? link.ariaLabel.bn : link.ariaLabel.en}
+                    style={{ background: bg }}
+                    className="w-11 h-11 rounded-xl text-white border border-white/20 shadow-sm hover:shadow-lg hover:scale-110 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-[#008CFF]"
+                  >
+                    <SocialPlatformIcon platform={link.platform} />
+                  </a>
+                );
+              })}
             </div>
 
             <div className="pt-1">
