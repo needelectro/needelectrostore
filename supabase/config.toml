@@ -1,0 +1,9 @@
+# NEED ELECTRO STORE — Official Supabase CLI Project Configuration
+project_id = "needelectrostore"
+
+[db]
+major_version = 15
+
+[db.migrations]
+enabled = true
+schema_paths = []

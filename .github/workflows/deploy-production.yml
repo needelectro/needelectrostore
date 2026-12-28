@@ -1,0 +1,160 @@
+name: Deploy Production — Cloudflare Workers & Supabase (www.needelectro.store)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production-store
+  cancel-in-progress: false
+
+jobs:
+  validate-and-build:
+    name: 1. Validate, Typecheck & Build OpenNext Bundle
+    runs-on: ubuntu-latest
+    outputs:
+      deploy_timestamp: ${{ steps.meta.outputs.timestamp }}
+      has_migrations: ${{ steps.changes.outputs.migrations }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Record deployment timestamp
+        id: meta
+        run: echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Detect Supabase migration changes
+        id: changes
+        run: |
+          if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -q "^supabase/migrations/"; then
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrations=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Validate Prisma schema & generate client
+        run: |
+          npx prisma validate
+          npx prisma generate
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+          DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Build OpenNext Cloudflare bundle
+        run: npm run cf:build
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres' }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL || 'postgresql://postgres:postgres@localhost:5432/postgres' }}
+          NEXT_PUBLIC_APP_URL: "https://www.needelectro.store"
+          APP_URL: "https://www.needelectro.store"
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET || 'ci_build_placeholder_secret_only' }}
+          STORAGE_BUCKET: "needelectro-storage"
+          NEXT_PUBLIC_GIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_DEPLOYED_AT: ${{ steps.meta.outputs.timestamp }}
+          NEXT_PUBLIC_DEPLOY_ENV: "production"
+
+      - name: Upload built OpenNext artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-next-store-production
+          path: .open-next
+          retention-days: 3
+
+  supabase-migrate:
+    name: 2. Apply Approved Supabase Migrations
+    needs: validate-and-build
+    runs-on: ubuntu-latest
+    environment: production
+    if: ${{ needs.validate-and-build.outputs.has_migrations == 'true' && secrets.SUPABASE_ACCESS_TOKEN != '' && secrets.SUPABASE_PROJECT_REF != '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link & push migrations
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          supabase migration list
+          supabase db push --include-all
+          supabase migration list
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+  deploy-cloudflare:
+    name: 3. Deploy to Cloudflare Workers (www.needelectro.store)
+    needs: [ validate-and-build, supabase-migrate ]
+    if: ${{ always() && needs.validate-and-build.result == 'success' && (needs.supabase-migrate.result == 'success' || needs.supabase-migrate.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download verified OpenNext artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: open-next-store-production
+          path: .open-next
+
+      - name: Verify Cloudflare secrets configured
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN == '' || secrets.CLOUDFLARE_ACCOUNT_ID == '' }}
+        run: |
+          echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID in GitHub repository/environment secrets."
+          exit 1
+
+      - name: Deploy needelectrostore Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+        env:
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: "postgres://localuser:localpass@localhost:5432/postgres"
+
+  verify-production:
+    name: 4. Verify Live Website (www.needelectro.store)
+    needs: deploy-cloudflare
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify /api/version & homepage HTTP 200
+        env:
+          LIVE_URL: ${{ vars.PRODUCTION_URL || 'https://www.needelectro.store' }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          for i in 1 2 3 4 5; do
+            HOME_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$LIVE_URL/")
+            VERSION_JSON=$(curl -s "$LIVE_URL/api/version")
+            echo "Attempt $i: /=$HOME_STATUS | /api/version=$VERSION_JSON"
+            if [ "$HOME_STATUS" = "200" ] && echo "$VERSION_JSON" | grep -q "$EXPECTED_SHA"; then
+              echo "Production verified cleanly for $EXPECTED_SHA!"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Production verification failed. Run 'npx wrangler rollback' to restore previous version."
+          exit 1

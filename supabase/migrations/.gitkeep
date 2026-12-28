@@ -1,0 +1,2 @@
+# Add version-controlled SQL migrations using:
+# npx supabase migration new <descriptive_migration_name>
