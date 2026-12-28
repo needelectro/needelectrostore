@@ -17,6 +17,57 @@ import { OFFICIAL_CATEGORIES } from '@/lib/officialCategories';
 import { useLanguage } from '@/src/services/languageContext';
 import { useCustomerAuth } from '@/src/services/customerAuthContext';
 
+const ERP_ROUTE_PREFIXES = [
+  '/admin',
+  '/dashboard',
+  '/erp',
+  '/pos',
+  '/sales',
+  '/quotations',
+  '/returns',
+  '/emi',
+  '/inventory',
+  '/purchases',
+  '/customers',
+  '/suppliers',
+  '/service',
+  '/warranty',
+  '/accounting',
+  '/cash-management',
+  '/cash_management',
+  '/ledgers',
+  '/expenses',
+  '/reports',
+  '/employees',
+  '/branches',
+  '/roles',
+  '/audit',
+  '/settings',
+  '/control-center',
+  '/control_center',
+  '/seo-management',
+  '/seo_management',
+  '/website_orders',
+  '/website-orders',
+  '/website_management',
+  '/legal-templates',
+  '/legal_templates',
+  '/image-recovery',
+  '/image_recovery',
+  '/product-reviews',
+  '/product_reviews',
+  '/investor',
+  '/login',
+];
+
+function isErpRoutePath(path: string | null | undefined): boolean {
+  if (!path) return false;
+  const normalized = path.toLowerCase();
+  return ERP_ROUTE_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)
+  );
+}
+
 export const MobileBottomNav: React.FC = () => {
   const pathname = usePathname();
   const { customer } = useCustomerAuth();
@@ -28,10 +79,16 @@ export const MobileBottomNav: React.FC = () => {
     setCategoriesOpen(false);
   }, [pathname]);
 
-  // Do not render on staff ERP routes or when print modal is active
+  const currentBrowserPath =
+    typeof window !== 'undefined' ? window.location.pathname : pathname;
+
+  // Do not render on ANY staff ERP route or when ERP shell / print modal is active
   if (
-    pathname?.startsWith('/admin') ||
-    (typeof document !== 'undefined' && document.body.classList.contains('has-active-print-modal'))
+    isErpRoutePath(pathname) ||
+    isErpRoutePath(currentBrowserPath) ||
+    (typeof document !== 'undefined' &&
+      (document.body.classList.contains('erp-active') ||
+        document.body.classList.contains('has-active-print-modal')))
   ) {
     return null;
   }
@@ -120,6 +177,7 @@ export const MobileBottomNav: React.FC = () => {
 
       {/* Fixed Mobile Bottom Navigation Bar: Home | Categories | Shop | Orders | Account */}
       <nav
+        data-customer-bottom-nav="true"
         aria-label="Mobile Navigation"
         className="fixed bottom-0 left-0 right-0 z-40 md:hidden no-print print:hidden bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-[0_-6px_25px_rgba(0,43,91,0.08)] pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 transition-all duration-300"
       >

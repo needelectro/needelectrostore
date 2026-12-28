@@ -196,6 +196,18 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
     };
   }, [isPrintModalOpen]);
 
+  // Mark body with erp-active so customer storefront bottom nav never overlaps ERP dock
+  useEffect(() => {
+    if (!showLanding) {
+      document.body.classList.add('erp-active');
+    } else {
+      document.body.classList.remove('erp-active');
+    }
+    return () => {
+      document.body.classList.remove('erp-active');
+    };
+  }, [showLanding]);
+
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

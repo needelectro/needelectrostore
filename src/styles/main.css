@@ -1076,6 +1076,11 @@ img, video, canvas, svg {
 }
 
 
+/* Prevent customer storefront bottom nav from ever overlapping ERP dock */
+body.erp-active [data-customer-bottom-nav="true"] {
+  display: none !important;
+}
+
 /* Mobile Bottom Navigation Dock for ERP */
 .mobile-bottom-nav {
   display: none;
@@ -1687,7 +1692,7 @@ html, body {
   .content-scrollable.mobile-compact-mode,
   .content-scrollable.pos-active.mobile-compact-mode {
     padding: 0.45rem !important;
-    padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .mobile-compact-mode button,
