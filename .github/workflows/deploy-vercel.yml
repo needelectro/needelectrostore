@@ -1,0 +1,112 @@
+name: Deploy Production — Vercel (www.needelectro.store)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vercel-store-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID || 'team_FRuO78J8UyJQddE9LClWvPcK' }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID || 'prj_vwOTkt7tA9TiIod6nNehEo2ToUHi' }}
+
+jobs:
+  deploy-vercel:
+    name: Validate, Build & Deploy to Vercel
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Vercel token configuration
+        id: check-secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Skipping Vercel deploy because VERCEL_TOKEN is not configured in GitHub repository secrets."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js 24
+        if: steps.check-secrets.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.check-secrets.outputs.configured == 'true'
+        run: npm ci --prefer-offline
+
+      - name: Validate Prisma & TypeScript
+        if: steps.check-secrets.outputs.configured == 'true'
+        run: |
+          npx prisma validate
+          npx prisma generate
+          npx tsc --noEmit
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+          DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+
+      - name: Install Vercel CLI
+        if: steps.check-secrets.outputs.configured == 'true'
+        run: npm install --global vercel@69.11.1
+
+      - name: Pull Vercel Environment (Production)
+        if: steps.check-secrets.outputs.configured == 'true' && github.event_name != 'pull_request'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment=production
+
+      - name: Pull Vercel Environment (Preview)
+        if: steps.check-secrets.outputs.configured == 'true' && github.event_name == 'pull_request'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment=preview
+
+      - name: Build & Deploy Production to Vercel
+        if: steps.check-secrets.outputs.configured == 'true' && github.event_name != 'pull_request'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_GIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_DEPLOY_ENV: "production"
+        run: |
+          vercel build --prod
+          vercel deploy --prebuilt --prod
+
+      - name: Build & Deploy Preview to Vercel
+        if: steps.check-secrets.outputs.configured == 'true' && github.event_name == 'pull_request'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_GIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_DEPLOY_ENV: "preview"
+        run: |
+          vercel build
+          vercel deploy --prebuilt
+
+      - name: Verify Live Production Health
+        if: steps.check-secrets.outputs.configured == 'true' && github.event_name != 'pull_request'
+        run: |
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" "https://www.needelectro.store/api/health")
+            echo "Attempt $i: /api/health=$STATUS"
+            if [ "$STATUS" = "200" ]; then
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Production health check failed at https://www.needelectro.store/api/health"
+          exit 1
