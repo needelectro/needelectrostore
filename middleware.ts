@@ -40,11 +40,13 @@ export function middleware(request: NextRequest) {
   const host = (request.headers.get('host') || '').toLowerCase();
 
   // 0. Canonical Hostname: enforce www.needelectro.store for apex needelectro.store and default vercel.app domain
+  // Use 308 for non-GET/HEAD requests so POST/PUT/PATCH/DELETE API calls preserve their HTTP method
   if (host === 'needelectro.store' || host === 'needelectroerp.vercel.app') {
     const url = new URL(request.url);
     url.host = 'www.needelectro.store';
     url.protocol = 'https:';
-    return NextResponse.redirect(url, { status: 301 });
+    const status = request.method === 'GET' || request.method === 'HEAD' ? 301 : 308;
+    return NextResponse.redirect(url, { status });
   }
 
   // 0.1 Enforce HTTPS in production environments
@@ -52,7 +54,8 @@ export function middleware(request: NextRequest) {
   if (proto === 'http' && !host.includes('localhost') && !host.includes('127.0.0.1')) {
     const url = new URL(request.url);
     url.protocol = 'https:';
-    return NextResponse.redirect(url, { status: 301 });
+    const status = request.method === 'GET' || request.method === 'HEAD' ? 301 : 308;
+    return NextResponse.redirect(url, { status });
   }
 
   // 1. Check Permanent 301 Redirects

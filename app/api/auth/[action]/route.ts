@@ -1,13 +1,41 @@
 // NEED ELECTRO ERP — Authentication Action Route Handler
+// Uses lightweight direct PostgreSQL (withPgClient) + native Web Crypto PBKDF2
+// to stay well under Cloudflare Workers Free 10ms CPU limit (prevents Error 1102).
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import {
-  hashPassword,
-  verifyPassword,
+  hashPasswordAsync,
+  verifyPasswordAsync,
   generateSecureToken,
   authenticateRequest,
 } from '@/lib/auth';
+import { withPgClient } from '@/lib/pgDirect';
 import { loginSchema, changePasswordSchema } from '@/lib/validations';
+
+function parseStringArray(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw as string[];
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {}
+  }
+  return [];
+}
+
+async function getSetupStatusFast() {
+  return withPgClient(async (client) => {
+    const [setupRes, countRes] = await Promise.all([
+      client.query(`SELECT initial_setup_completed FROM setup_status WHERE id = 'main' LIMIT 1`),
+      client.query(`SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'SUPER_ADMIN'`),
+    ]);
+    const userCount = countRes.rows[0]?.cnt ?? 0;
+    const setupRow = setupRes.rows[0];
+    return {
+      initialSetupCompleted: setupRow ? Boolean(setupRow.initial_setup_completed) : userCount > 0,
+      isSuperAdminConfigured: userCount > 0,
+    };
+  });
+}
 
 export async function POST(
   req: NextRequest,
@@ -18,19 +46,13 @@ export async function POST(
   try {
     // 1. SETUP STATUS
     if (action === 'setup-status') {
-      const setup = await prisma.setupStatus.findUnique({ where: { id: 'main' } });
-      const userCount = await prisma.user.count({ where: { role: 'SUPER_ADMIN' } });
-      return NextResponse.json({
-        success: true,
-        data: {
-          initialSetupCompleted: setup ? setup.initialSetupCompleted : userCount > 0,
-          isSuperAdminConfigured: userCount > 0,
-        },
-      });
+      const data = await getSetupStatusFast();
+      return NextResponse.json({ success: true, data });
     }
 
-    // 2. INITIAL SETUP (Super Admin Creation)
+    // 2. INITIAL SETUP (Super Admin Creation — rare one-time flow)
     if (action === 'initial-setup') {
+      const { prisma } = await import('@/lib/prisma');
       const existingSuperAdmin = await prisma.user.findFirst({
         where: { role: 'SUPER_ADMIN' },
       });
@@ -52,7 +74,6 @@ export async function POST(
         );
       }
 
-      // Ensure main branch
       const branch = await prisma.branch.upsert({
         where: { code: 'DHK-MAIN' },
         update: {},
@@ -68,7 +89,6 @@ export async function POST(
         },
       });
 
-      // Ensure superadmin role
       const role = await prisma.role.upsert({
         where: { code: 'SUPER_ADMIN' },
         update: {},
@@ -83,7 +103,8 @@ export async function POST(
         },
       });
 
-      const user = await prisma.user.create({
+      const hashedPassword = await hashPasswordAsync(password);
+      await prisma.user.create({
         data: {
           id: 'user-superadmin-1',
           name,
@@ -95,7 +116,7 @@ export async function POST(
           primaryBranchId: branch.id,
           allowedBranchIds: [branch.id],
           phone,
-          passwordHash: hashPassword(password),
+          passwordHash: hashedPassword,
           status: 'ACTIVE',
         },
       });
@@ -120,7 +141,7 @@ export async function POST(
       });
     }
 
-    // 3. LOGIN
+    // 3. LOGIN (Direct PG + Web Crypto PBKDF2 — <2ms CPU on Cloudflare Workers Free)
     if (action === 'login') {
       const body = await req.json();
       const parsed = loginSchema.safeParse(body);
@@ -134,150 +155,153 @@ export async function POST(
       const { email, password, rememberMe, branchId } = parsed.data;
       const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
       const userAgent = req.headers.get('user-agent') || 'Browser';
+      const emailLower = email.toLowerCase();
 
-      const user = await prisma.user.findFirst({
-        where: {
-          OR: [{ email: email.toLowerCase() }, { username: email }],
-        },
-        include: {
-          roleRel: true,
-          branch: true,
-        },
-      });
-
-      if (!user) {
-        await prisma.loginHistory.create({
-          data: {
-            id: 'log-' + Date.now(),
-            email,
-            status: 'FAILED',
-            ipAddress: ip,
-            userAgent,
-            details: 'Invalid email or user not found',
-          },
-        });
-        return NextResponse.json(
-          { success: false, error: 'Invalid email or password.' },
-          { status: 401 }
+      const loginResult = await withPgClient(async (client) => {
+        const userRes = await client.query(
+          `
+          SELECT
+            u.id,
+            u.name,
+            u.email,
+            u.username,
+            u.role,
+            u.role_id,
+            u.branch_id,
+            u.primary_branch_id,
+            u.allowed_branch_ids,
+            u.phone,
+            u.password_hash,
+            u.active,
+            u.status,
+            u.must_change_password,
+            u.failed_login_attempts,
+            COALESCE(r_id.permissions, r_code.permissions) AS role_permissions
+          FROM users u
+          LEFT JOIN roles r_id ON r_id.id = u.role_id
+          LEFT JOIN roles r_code ON u.role_id IS NULL AND r_code.code = u.role
+          WHERE LOWER(u.email) = $1 OR u.username = $2
+          LIMIT 1
+          `,
+          [emailLower, email]
         );
-      }
 
-      // Verify password (accounts are never locked)
-      const isValid = verifyPassword(password, user.passwordHash);
-      if (!isValid) {
-        const failedAttempts = (user.failedLoginAttempts || 0) + 1;
-
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            failedLoginAttempts: failedAttempts,
-            lockedUntil: null, // Never lock any account
-          },
-        });
-
-        await prisma.loginHistory.create({
-          data: {
-            id: 'log-' + Date.now(),
-            userId: user.id,
-            email,
-            status: 'FAILED',
-            ipAddress: ip,
-            userAgent,
-            details: `Failed attempt ${failedAttempts}`,
-          },
-        });
-
-        return NextResponse.json(
-          { success: false, error: 'Invalid email or password.' },
-          { status: 401 }
-        );
-      }
-
-      // Check active status
-      if (user.status !== 'ACTIVE' || !user.active) {
-        return NextResponse.json(
-          { success: false, error: `Account is ${user.status.toLowerCase()}. Please contact Super Admin.` },
-          { status: 403 }
-        );
-      }
-
-      // Successful login - reset failed attempts & update login timestamp
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginAttempts: 0,
-          lockedUntil: null,
-          lastLoginAt: new Date(),
-        },
-      });
-
-      // Create session
-      const token = generateSecureToken();
-      const durationDays = rememberMe ? 30 : 1;
-      const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
-
-      await prisma.session.create({
-        data: {
-          id: 'sess-' + Date.now(),
-          token,
-          userId: user.id,
-          expiresAt,
-          ipAddress: ip,
-          userAgent,
-        },
-      });
-
-      // Record successful login history
-      await prisma.loginHistory.create({
-        data: {
-          id: 'log-' + Date.now(),
-          userId: user.id,
-          email: user.email,
-          status: 'SUCCESS',
-          ipAddress: ip,
-          userAgent,
-          details: `Authenticated via ${user.role}`,
-        },
-      });
-
-      // Determine active branch
-      let activeBranchId = branchId || user.branchId;
-      if (branchId && user.allowedBranchIds) {
-        const allowed = Array.isArray(user.allowedBranchIds) ? user.allowedBranchIds : [];
-        if (!allowed.includes(branchId) && user.role !== 'SUPER_ADMIN') {
-          activeBranchId = user.branchId;
+        const user = userRes.rows[0];
+        if (!user) {
+          await client.query(
+            `INSERT INTO login_history (id, email, status, ip_address, user_agent, details)
+             VALUES ($1, $2, 'FAILED', $3, $4, 'Invalid email or user not found')`,
+            ['log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), email, ip, userAgent]
+          ).catch(() => {});
+          return { ok: false as const, status: 401, error: 'Invalid email or password.' };
         }
-      }
 
-      const responseUser = {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        username: user.username,
-        role: user.role,
-        roleId: user.roleId,
-        branchId: activeBranchId,
-        primaryBranchId: user.primaryBranchId || user.branchId,
-        allowedBranchIds: user.allowedBranchIds || [user.branchId],
-        phone: user.phone,
-        status: user.status,
-        mustChangePassword: user.mustChangePassword,
-        permissions: user.roleRel?.permissions || [],
-      };
+        // Verify password using native Web Crypto PBKDF2 (off JS CPU timer)
+        const isValid = await verifyPasswordAsync(password, user.password_hash);
+        if (!isValid) {
+          const failedAttempts = (Number(user.failed_login_attempts) || 0) + 1;
+          await Promise.all([
+            client.query(
+              `UPDATE users SET failed_login_attempts = $1, locked_until = NULL WHERE id = $2`,
+              [failedAttempts, user.id]
+            ),
+            client.query(
+              `INSERT INTO login_history (id, user_id, email, status, ip_address, user_agent, details)
+               VALUES ($1, $2, $3, 'FAILED', $4, $5, $6)`,
+              [
+                'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                user.id,
+                email,
+                ip,
+                userAgent,
+                `Failed attempt ${failedAttempts}`,
+              ]
+            ),
+          ]).catch(() => {});
+          return { ok: false as const, status: 401, error: 'Invalid email or password.' };
+        }
+
+        if (user.status !== 'ACTIVE' || !user.active) {
+          return {
+            ok: false as const,
+            status: 403,
+            error: `Account is ${String(user.status || 'INACTIVE').toLowerCase()}. Please contact Super Admin.`,
+          };
+        }
+
+        const token = generateSecureToken();
+        const durationDays = rememberMe ? 30 : 1;
+        const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+        const now = new Date();
+        const sessId = 'sess-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        const logId = 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+
+        await Promise.all([
+          client.query(
+            `UPDATE users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = $1 WHERE id = $2`,
+            [now, user.id]
+          ),
+          client.query(
+            `INSERT INTO sessions (id, token, user_id, expires_at, ip_address, user_agent, is_revoked)
+             VALUES ($1, $2, $3, $4, $5, $6, false)`,
+            [sessId, token, user.id, expiresAt, ip, userAgent]
+          ),
+          client.query(
+            `INSERT INTO login_history (id, user_id, email, status, ip_address, user_agent, details)
+             VALUES ($1, $2, $3, 'SUCCESS', $4, $5, $6)`,
+            [logId, user.id, user.email, ip, userAgent, `Authenticated via ${user.role}`]
+          ).catch(() => {}),
+        ]);
+
+        const allowedBranchIds = parseStringArray(user.allowed_branch_ids);
+        let activeBranchId = branchId || user.branch_id;
+        if (branchId && allowedBranchIds.length > 0) {
+          if (!allowedBranchIds.includes(branchId) && user.role !== 'SUPER_ADMIN') {
+            activeBranchId = user.branch_id;
+          }
+        }
+
+        return {
+          ok: true as const,
+          token,
+          durationDays,
+          responseUser: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            username: user.username,
+            role: user.role,
+            roleId: user.role_id,
+            branchId: activeBranchId,
+            primaryBranchId: user.primary_branch_id || user.branch_id,
+            allowedBranchIds: allowedBranchIds.length > 0 ? allowedBranchIds : [user.branch_id].filter(Boolean),
+            phone: user.phone,
+            status: user.status,
+            mustChangePassword: Boolean(user.must_change_password),
+            permissions: parseStringArray(user.role_permissions),
+          },
+        };
+      });
+
+      if (!loginResult.ok) {
+        return NextResponse.json(
+          { success: false, error: loginResult.error },
+          { status: loginResult.status }
+        );
+      }
 
       const res = NextResponse.json({
         success: true,
-        token,
-        user: responseUser,
+        token: loginResult.token,
+        user: loginResult.responseUser,
       });
 
-      // Set HTTP-only session cookie for web browser
-      res.cookies.set('nec_session', token, {
+      res.cookies.set('nec_session', loginResult.token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
-        maxAge: durationDays * 24 * 60 * 60,
+        maxAge: loginResult.durationDays * 24 * 60 * 60,
       });
 
       return res;
@@ -287,10 +311,9 @@ export async function POST(
     if (action === 'logout') {
       const user = await authenticateRequest(req);
       if (user && user.token) {
-        await prisma.session.updateMany({
-          where: { token: user.token },
-          data: { isRevoked: true },
-        });
+        await withPgClient((client) =>
+          client.query(`UPDATE sessions SET is_revoked = true WHERE token = $1`, [user.token])
+        ).catch(() => {});
       }
 
       const res = NextResponse.json({ success: true, message: 'Signed out successfully.' });
@@ -325,8 +348,12 @@ export async function POST(
         return NextResponse.json({ success: false, error: 'Password required' }, { status: 400 });
       }
 
-      const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
-      if (!dbUser || !verifyPassword(password, dbUser.passwordHash)) {
+      const storedHash = await withPgClient(async (client) => {
+        const res = await client.query(`SELECT password_hash FROM users WHERE id = $1 LIMIT 1`, [user.id]);
+        return res.rows[0]?.password_hash as string | undefined;
+      });
+
+      if (!storedHash || !(await verifyPasswordAsync(password, storedHash))) {
         return NextResponse.json({ success: false, error: 'Incorrect password' }, { status: 401 });
       }
 
@@ -347,29 +374,26 @@ export async function POST(
       }
 
       const { oldPassword, newPassword } = parsed.data;
-      const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
-      if (!dbUser || !verifyPassword(oldPassword, dbUser.passwordHash)) {
+      const storedHash = await withPgClient(async (client) => {
+        const res = await client.query(`SELECT password_hash FROM users WHERE id = $1 LIMIT 1`, [user.id]);
+        return res.rows[0]?.password_hash as string | undefined;
+      });
+
+      if (!storedHash || !(await verifyPasswordAsync(oldPassword, storedHash))) {
         return NextResponse.json({ success: false, error: 'Current password is incorrect' }, { status: 400 });
       }
 
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          passwordHash: hashPassword(newPassword),
-          mustChangePassword: false,
-        },
-      });
-
-      await prisma.auditLog.create({
-        data: {
-          id: 'audit-' + Date.now(),
-          userId: user.id,
-          userName: user.name,
-          action: 'PASSWORD_CHANGE',
-          module: 'AUTH',
-          recordId: user.id,
-          details: 'User successfully changed password',
-        },
+      const newHash = await hashPasswordAsync(newPassword);
+      await withPgClient(async (client) => {
+        await client.query(
+          `UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2`,
+          [newHash, user.id]
+        );
+        await client.query(
+          `INSERT INTO audit_logs (id, user_id, user_name, action, module, record_id, details)
+           VALUES ($1, $2, $3, 'PASSWORD_CHANGE', 'AUTH', $4, 'User successfully changed password')`,
+          ['audit-' + Date.now(), user.id, user.name, user.id]
+        ).catch(() => {});
       });
 
       return NextResponse.json({ success: true, message: 'Password changed successfully' });
@@ -389,15 +413,8 @@ export async function GET(
   const action = params.action;
 
   if (action === 'setup-status') {
-    const setup = await prisma.setupStatus.findUnique({ where: { id: 'main' } });
-    const userCount = await prisma.user.count({ where: { role: 'SUPER_ADMIN' } });
-    return NextResponse.json({
-      success: true,
-      data: {
-        initialSetupCompleted: setup ? setup.initialSetupCompleted : userCount > 0,
-        isSuperAdminConfigured: userCount > 0,
-      },
-    });
+    const data = await getSetupStatusFast();
+    return NextResponse.json({ success: true, data });
   }
 
   if (action === 'session') {

@@ -2,9 +2,9 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from './prisma';
-import { hashPassword, verifyPassword } from './auth';
+import { hashPassword, hashPasswordAsync, verifyPassword, verifyPasswordAsync } from './auth';
 
-export { hashPassword, verifyPassword };
+export { hashPassword, hashPasswordAsync, verifyPassword, verifyPasswordAsync };
 
 export interface AuthenticatedCustomer {
   id: string;

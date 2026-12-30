@@ -20,7 +20,34 @@ export interface AuthenticatedUser {
 }
 
 /**
- * Hash password using PBKDF2-HMAC-SHA256 with 100,000 iterations
+ * Constant-time byte array comparison compatible with both Node.js and Cloudflare Workers
+ */
+function constantTimeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.trim();
+  const out = new Uint8Array(new ArrayBuffer(clean.length / 2));
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Hash password using PBKDF2-HMAC-SHA256 with 100,000 iterations (synchronous fallback)
  */
 export function hashPassword(password: string, saltHex: string | null = null): string {
   const salt = saltHex ? Buffer.from(saltHex, 'hex') : crypto.randomBytes(16);
@@ -29,7 +56,30 @@ export function hashPassword(password: string, saltHex: string | null = null): s
 }
 
 /**
- * Verify password against stored hash using constant-time comparison
+ * Async PBKDF2-HMAC-SHA256 hashing using Web Crypto API (BoringSSL native on Cloudflare Workers, <1ms JS CPU)
+ */
+export async function hashPasswordAsync(password: string, saltHex: string | null = null): Promise<string> {
+  if (!globalThis.crypto?.subtle) {
+    return hashPassword(password, saltHex);
+  }
+  const salt = saltHex ? hexToBytes(saltHex) : globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const keyMaterial = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await globalThis.crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: salt as unknown as BufferSource, iterations: 100000 },
+    keyMaterial,
+    256
+  );
+  return `pbkdf2:sha256:100000:${bytesToHex(salt)}:${bytesToHex(new Uint8Array(derivedBits))}`;
+}
+
+/**
+ * Verify password against stored hash using constant-time comparison (synchronous fallback)
  */
 export function verifyPassword(password: string, storedHash: string): boolean {
   if (!storedHash || typeof storedHash !== 'string') return false;
@@ -45,6 +95,47 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   }
 
   return false;
+}
+
+/**
+ * Async PBKDF2-HMAC-SHA256 verification using native Web Crypto API
+ * Avoids Cloudflare Workers Free 10ms JS CPU limit (Error 1102) while remaining 100% compatible with existing hashes.
+ */
+export async function verifyPasswordAsync(password: string, storedHash: string): Promise<boolean> {
+  if (!storedHash || typeof storedHash !== 'string') return false;
+
+  if (!storedHash.startsWith('pbkdf2:sha256:')) {
+    return false;
+  }
+
+  const parts = storedHash.split(':');
+  if (parts.length !== 5) return false;
+  const iterations = parseInt(parts[2], 10);
+  if (!Number.isFinite(iterations) || iterations <= 0) return false;
+
+  if (!globalThis.crypto?.subtle) {
+    return verifyPassword(password, storedHash);
+  }
+
+  try {
+    const salt = hexToBytes(parts[3]);
+    const expectedHash = hexToBytes(parts[4]);
+    const keyMaterial = await globalThis.crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      'PBKDF2',
+      false,
+      ['deriveBits']
+    );
+    const derivedBits = await globalThis.crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: salt as unknown as BufferSource, iterations },
+      keyMaterial,
+      expectedHash.length * 8
+    );
+    return constantTimeEqualBytes(expectedHash, new Uint8Array(derivedBits));
+  } catch {
+    return verifyPassword(password, storedHash);
+  }
 }
 
 /**

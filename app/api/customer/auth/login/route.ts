@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyPassword, createCustomerSession } from '@/lib/customerAuth';
+import { verifyPasswordAsync, createCustomerSession } from '@/lib/customerAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const isValid = verifyPassword(password, customer.passwordHash);
+    const isValid = await verifyPasswordAsync(password, customer.passwordHash);
     if (!isValid) {
       return NextResponse.json(
         { success: false, error: 'Invalid mobile number/email or password.' },
