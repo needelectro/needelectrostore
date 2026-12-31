@@ -1713,4 +1713,61 @@ model ProductShare {
   @@map("product_shares")
 }
 
+// ---------------------------------------------------------
+// 35. CUSTOM SELECTIVE PERMANENT DELETION & AUDIT VAULT
+// ---------------------------------------------------------
+
+model SelectiveDeletionBatch {
+  id                String    @id
+  batchId           String    @unique @map("batch_id")
+  approvalToken     String    @unique @map("approval_token")
+  scopeHash         String    @map("scope_hash")
+  superAdminId      String    @map("super_admin_id")
+  superAdminName    String    @map("super_admin_name")
+  superAdminEmail   String    @map("super_admin_email")
+  selectedModules   Json      @map("selected_modules")
+  selectedRecordIds Json      @map("selected_record_ids")
+  recordCounts      Json      @map("record_counts")
+  backupId          String?   @map("backup_id")
+  backupReference   String?   @map("backup_reference")
+  backupChecksum    String?   @map("backup_checksum")
+  backupVerified    Boolean   @default(false) @map("backup_verified")
+  status            String    @default("PREVIEWED") // PREVIEWED, EXECUTING, COMPLETED, PARTIAL, FAILED, BLOCKED
+  resultSummary     Json?     @map("result_summary")
+  failureReasons    Json?     @map("failure_reasons")
+  ipAddress         String?   @map("ip_address")
+  userAgent         String?   @map("user_agent")
+  expiresAt         DateTime  @map("expires_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  executedAt        DateTime? @map("executed_at")
+  completedAt       DateTime? @map("completed_at")
+
+  @@index([batchId])
+  @@index([superAdminId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("selective_deletion_batches")
+}
+
+model SelectiveDeletionBackup {
+  id              String    @id
+  batchId         String    @unique @map("batch_id")
+  filename        String
+  storageProvider String    @map("storage_provider") // SUPABASE_STORAGE, POSTGRES_VAULT
+  storagePath     String?   @map("storage_path")
+  checksumSha256  String    @map("checksum_sha256")
+  sizeBytes       Int       @map("size_bytes")
+  recordCount     Int       @map("record_count")
+  snapshotPayload Json      @map("snapshot_payload")
+  verified        Boolean   @default(false)
+  verifiedAt      DateTime? @map("verified_at")
+  createdById     String    @map("created_by_id")
+  createdByName   String    @map("created_by_name")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([batchId])
+  @@index([createdAt])
+  @@map("selective_deletion_backups")
+}
+
 

@@ -2469,3 +2469,19 @@ html, body {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   SELECTIVE PERMANENT DELETION CENTER — RESPONSIVE WORKSPACE GRID
+   ========================================================================== */
+.sd-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .sd-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}

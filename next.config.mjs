@@ -70,6 +70,8 @@ const nextConfig = {
       { source: '/control-center/:path*', destination: '/admin' },
       { source: '/control_center', destination: '/admin' },
       { source: '/control_center/:path*', destination: '/admin' },
+      { source: '/platform-data-management/:path*', destination: '/admin' },
+      { source: '/selective-deletion', destination: '/admin' },
       { source: '/seo-management', destination: '/admin' },
       { source: '/seo-management/:path*', destination: '/admin' },
       { source: '/seo_management', destination: '/admin' },

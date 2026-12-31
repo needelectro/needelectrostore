@@ -17,12 +17,14 @@ import {
 } from '../types';
 
 import { MasterEntityHub } from '../components/admin/MasterEntityHub';
+import { SelectiveDeletionCenter } from '../components/admin/SelectiveDeletionCenter';
 import { SeoControlCenter } from '../components/admin/SeoControlCenter';
 import { DatabaseConfigManager } from '../components/admin/DatabaseConfigManager';
 import { BannerManager } from '../components/admin/BannerManager';
 
 type ControlCenterTab = 
   | 'master_crud'
+  | 'selective_deletion'
   | 'business'
   | 'catalog'
   | 'pricing'
@@ -61,8 +63,12 @@ export const ControlCenterModule: React.FC<ControlCenterModuleProps> = ({ onNavi
     exportDatabase, importDatabase, setupStatus, executeSystemReset
   } = useERP();
 
+  const normalizedInitialTab = (
+    (initialTab as string) === 'selective-deletion' ? 'selective_deletion' : initialTab
+  ) as ControlCenterTab | undefined;
+
   const [activeTab, setActiveTab] = useState<ControlCenterTab>(
-    initialTab || (currentUser.role === 'SUPER_ADMIN' ? 'master_crud' : 'business')
+    normalizedInitialTab || (currentUser.role === 'SUPER_ADMIN' ? 'master_crud' : 'business')
   );
 
   // -------------------------------------------------------------
@@ -769,6 +775,9 @@ export const ControlCenterModule: React.FC<ControlCenterModuleProps> = ({ onNavi
       }}>
         {[
           { id: 'master_crud', label: '👑 Master Entity Hub', icon: ShieldCheck },
+          ...(currentUser.role === 'SUPER_ADMIN'
+            ? [{ id: 'selective_deletion', label: '🗑️ Selective Permanent Deletion', icon: Trash2 }]
+            : []),
           { id: 'business', label: 'Company & Branches', icon: Building },
           { id: 'catalog', label: 'Catalog & Attributes', icon: Package },
           { id: 'pricing', label: 'Pricing & Audits', icon: DollarSign },
@@ -829,6 +838,13 @@ export const ControlCenterModule: React.FC<ControlCenterModuleProps> = ({ onNavi
       {/* ========================================================================= */}
       {activeTab === 'master_crud' && (
         <MasterEntityHub />
+      )}
+
+      {/* ========================================================================= */}
+      {/* 0B. PLATFORM DATA MANAGEMENT -> SELECTIVE PERMANENT DELETION */}
+      {/* ========================================================================= */}
+      {activeTab === 'selective_deletion' && (
+        <SelectiveDeletionCenter />
       )}
 
       {/* ========================================================================= */}
@@ -2560,6 +2576,44 @@ export const ControlCenterModule: React.FC<ControlCenterModuleProps> = ({ onNavi
               </label>
             </div>
           </div>
+
+          {/* ========================================================================= */}
+          {/* PLATFORM DATA MANAGEMENT -> SELECTIVE PERMANENT DELETION CALLOUT */}
+          {/* ========================================================================= */}
+          {currentUser.role === 'SUPER_ADMIN' && (
+            <div className="card" style={{
+              padding: '1.35rem 1.5rem',
+              border: '1.5px solid rgba(0, 140, 255, 0.35)',
+              background: 'linear-gradient(135deg, rgba(0, 140, 255, 0.08) 0%, rgba(0, 43, 91, 0.04) 100%)',
+              borderRadius: 'var(--radius-lg)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1rem'
+            }}>
+              <div>
+                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#008CFF', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                  Platform Data Management → Selective Permanent Deletion
+                </div>
+                <h3 style={{ margin: '0.2rem 0 0.3rem', fontSize: '1.08rem', fontWeight: 800, color: '#002B5B' }}>
+                  Custom Selective Permanent Data Deletion Center
+                </h3>
+                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)', maxWidth: '680px' }}>
+                  Choose exact modules or individual records to permanently delete—with live dependency checks, protected financial history rules, mandatory verified pre-deletion backups, and immutable deletion audit logs.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setActiveTab('selective_deletion')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700 }}
+              >
+                <Trash2 size={16} />
+                Open Selective Permanent Deletion
+              </button>
+            </div>
+          )}
 
           {/* ========================================================================= */}
           {/* PERMANENT PLATFORM DATA RESET & CLEAN SLATE SYSTEM */}

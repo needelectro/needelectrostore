@@ -846,6 +846,98 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ action: 'update_settings', settings })
     })
+  },
+
+  // 27. Super Admin Custom Selective Permanent Data Deletion System
+  selectiveDeletion: {
+    getModules: () =>
+      request<{ success: boolean; data: any[]; fetchedAt: string }>('/api/admin/selective-deletion/modules'),
+    getRecords: (params: {
+      module: string;
+      search?: string;
+      status?: string;
+      page?: number;
+      pageSize?: number;
+      allIds?: boolean;
+    }) => {
+      const sp = new URLSearchParams();
+      sp.set('module', params.module);
+      if (params.search) sp.set('search', params.search);
+      if (params.status && params.status !== 'ALL') sp.set('status', params.status);
+      if (params.page) sp.set('page', String(params.page));
+      if (params.pageSize) sp.set('pageSize', String(params.pageSize));
+      if (params.allIds) sp.set('allIds', 'true');
+      return request<{
+        success: boolean;
+        module: any;
+        data: any[];
+        total: number;
+        page: number;
+        pageSize: number;
+        allIds?: string[];
+      }>(`/api/admin/selective-deletion/records?${sp.toString()}`);
+    },
+    preview: (selection: Record<string, string[]>) =>
+      request<{ success: boolean; data: any }>('/api/admin/selective-deletion/preview', {
+        method: 'POST',
+        body: JSON.stringify({ selection }),
+      }),
+    execute: async (payload: {
+      batchId: string;
+      approvalToken: string;
+      scopeHash: string;
+      selection: Record<string, string[]>;
+      password: string;
+      confirmationPhrase: string;
+    }) => {
+      const token = getSessionToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const response = await fetch('/api/admin/selective-deletion/execute', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const json = await response.json().catch(() => ({ success: false, error: 'Failed to parse execution response' }));
+      if (!response.ok && !json?.data) {
+        const err: any = new Error(json.error || `HTTP error ${response.status}`);
+        err.status = response.status;
+        err.code = json.code;
+        err.data = json;
+        throw err;
+      }
+      return json as { success: boolean; partial?: boolean; data?: any; error?: string; code?: string };
+    },
+    runSafeAction: (moduleKey: string, recordId: string) =>
+      request<{ success: boolean; message: string }>('/api/admin/selective-deletion/safe-action', {
+        method: 'POST',
+        body: JSON.stringify({ moduleKey, recordId }),
+      }),
+    getHistory: (includePreviews = false) =>
+      request<{ success: boolean; data: any[] }>(
+        `/api/admin/selective-deletion/history?includePreviews=${includePreviews ? 'true' : 'false'}`
+      ),
+    downloadBackup: async (batchId: string, filename?: string) => {
+      const token = getSessionToken();
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const response = await fetch(`/api/admin/selective-deletion/backup/${encodeURIComponent(batchId)}`, {
+        headers,
+      });
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({ error: 'Backup download failed' }));
+        throw new Error(errJson.error || 'Backup download failed');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename || `selective-deletion-${batchId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    },
   }
 };
 

@@ -61,6 +61,8 @@ export function getModuleUrl(module: string, param?: string): string {
       return '/settings';
     case 'control_center':
       return param ? `/control-center/${encodeURIComponent(param)}` : '/control-center';
+    case 'selective_deletion':
+      return '/platform-data-management/selective-deletion';
     case 'seo_management':
       return '/seo-management';
     case 'guides_cms':
@@ -574,7 +576,22 @@ export function parseRoute(pathname: string = '', search: string = ''): ParsedRo
     };
   }
 
-  // 24. Control Center
+  // 24. Control Center & Platform Data Management -> Selective Permanent Deletion
+  if (
+    cleanPath === '/platform-data-management/selective-deletion' ||
+    cleanPath === '/selective-deletion' ||
+    cleanPath === '/selective_deletion'
+  ) {
+    return {
+      module: 'selective_deletion',
+      isLogin: false,
+      isLanding: false,
+      isProtected: true,
+      fullPath,
+      pathname: cleanPath,
+      searchParams,
+    };
+  }
   if (cleanPath === '/control-center' || cleanPath === '/control_center' || cleanPath.startsWith('/control-center/')) {
     const param = cleanPath.startsWith('/control-center/') ? decodeURIComponent(cleanPath.slice('/control-center/'.length)) : undefined;
     return {

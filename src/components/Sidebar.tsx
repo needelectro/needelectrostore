@@ -6,7 +6,7 @@ import {
   PieChart, BookOpen, UserCheck, GitFork, BarChart3,
   Lock, ScrollText, Settings, ChevronRight, ChevronDown, LogOut, RotateCcw,
   Sliders, Landmark, User, Globe, X, ShoppingBag, Sparkles, FileText,
-  Scale, Camera, Star, Search, PanelLeftClose, PanelLeftOpen
+  Scale, Camera, Star, Search, PanelLeftClose, PanelLeftOpen, Trash2
 } from 'lucide-react';
 import { NeedElectroLogo } from './NeedElectroLogo';
 import { UserProfileModal } from './UserProfileModal';
@@ -231,13 +231,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { id: 'branches', label: isBangla ? 'শাখা ও ট্রান্সফার' : 'Branches & Transfers', icon: GitFork },
           { id: 'roles', label: isBangla ? 'রোল ও আরবিএসি' : 'Roles & RBAC', icon: Lock },
           { id: 'control_center', label: isBangla ? 'সিস্টেম কন্ট্রোল সেন্টার' : 'System Control Center', icon: Sliders },
+          ...(currentUser?.role === 'SUPER_ADMIN'
+            ? [{ id: 'selective_deletion', label: isBangla ? 'নির্বাচিত ডেটা মুছুন' : 'Selective Deletion', icon: Trash2 }]
+            : []),
           { id: 'audit', label: isBangla ? 'অডিট লগ' : 'Audit Logs', icon: ScrollText },
           { id: 'legal_templates', label: isBangla ? 'লিগ্যাল ও চুক্তি শর্তাবলী' : 'Legal & Contract Terms', icon: Scale },
           { id: 'settings', label: isBangla ? 'সিস্টেম সেটিংস' : 'System Settings', icon: Settings },
         ],
       },
     ],
-    [isBangla, formatNumber, lowStockCount, quotations.length, overdueCount, pendingServicesCount, pendingWarrantyCount]
+    [isBangla, formatNumber, lowStockCount, quotations.length, overdueCount, pendingServicesCount, pendingWarrantyCount, currentUser?.role]
   );
 
   // Automatically expand the section containing the active module
@@ -255,6 +258,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       .map((group) => ({
         ...group,
         items: group.items.filter((item) => {
+          if (item.id === 'selective_deletion' && currentUser?.role !== 'SUPER_ADMIN') return false;
           if (!hasPermission(item.id)) return false;
           if (!filterTerm) return true;
           return (
@@ -265,7 +269,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }),
       }))
       .filter((group) => group.items.length > 0);
-  }, [navGroups, hasPermission, filterTerm]);
+  }, [navGroups, hasPermission, filterTerm, currentUser?.role]);
 
   const getBadgeStyle = (tone: NavItem['badgeTone'], isActive: boolean): React.CSSProperties => {
     if (isActive) {

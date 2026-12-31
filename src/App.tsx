@@ -549,6 +549,8 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
         return <WebsiteManagementHub onNavigate={handleNavigate} initialTab={moduleInitialParam as any} />;
       case 'control_center':
         return <ControlCenterModule onNavigate={handleNavigate} initialTab={moduleInitialParam as any} />;
+      case 'selective_deletion':
+        return <ControlCenterModule onNavigate={handleNavigate} initialTab="selective_deletion" />;
       case 'seo_management':
         return <ControlCenterModule onNavigate={handleNavigate} initialTab="seo" />;
       case 'legal_templates':
