@@ -163,7 +163,12 @@ export const MasterEntityHub: React.FC<MasterEntityHubProps> = ({
       let res: { success: boolean; error?: string; requiresForce?: boolean; linkedCounts?: Record<string, number> } = { success: false };
       switch (selectedEntity) {
         case 'sales':
-          res = await deleteSale(record.id);
+          res = await deleteSale(record.id, {
+            mode: 'SOFT',
+            reason: 'Soft-deleted via Super Admin Master Entity Hub',
+            restoreStock: true,
+            expectedVersion: record.version || 1,
+          });
           break;
         case 'emi':
           res = await deleteEMIAccount(record.id);
@@ -243,7 +248,12 @@ export const MasterEntityHub: React.FC<MasterEntityHubProps> = ({
 
       switch (editingRecord.type) {
         case 'sales':
-          res = await updateSale(id, payloadToSave);
+          res = await updateSale(id, {
+            ...payloadToSave,
+            invoiceNumber: editingRecord.data.invoiceNumber,
+            expectedVersion: editingRecord.data.version || 1,
+            reason: payloadToSave.reason || 'Updated via Super Admin Master Entity Hub',
+          });
           break;
         case 'emi':
           res = await updateEMIAccount(id, payloadToSave);

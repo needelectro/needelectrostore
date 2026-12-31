@@ -21,10 +21,12 @@ import { SelectiveDeletionCenter } from '../components/admin/SelectiveDeletionCe
 import { SeoControlCenter } from '../components/admin/SeoControlCenter';
 import { DatabaseConfigManager } from '../components/admin/DatabaseConfigManager';
 import { BannerManager } from '../components/admin/BannerManager';
+import { PopupBannerManager } from '../components/admin/PopupBannerManager';
 
 type ControlCenterTab = 
   | 'master_crud'
   | 'selective_deletion'
+  | 'popup_banners'
   | 'business'
   | 'catalog'
   | 'pricing'
@@ -792,7 +794,8 @@ export const ControlCenterModule: React.FC<ControlCenterModuleProps> = ({ onNavi
           { id: 'database_config', label: '🗄️ Database & Cloud Engine', icon: Database },
           { id: 'maintenance', label: 'Maintenance & Merging', icon: Database },
           { id: 'seo', label: '🌐 SEO Management', icon: Globe },
-          { id: 'storefront_banners', label: '🎨 Storefront Banners & Campaigns', icon: Sparkles }
+          { id: 'storefront_banners', label: '🎨 Storefront Banners & Campaigns', icon: Sparkles },
+          { id: 'popup_banners', label: '📢 Popup Banner Management', icon: Sparkles }
         ].map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -831,6 +834,10 @@ export const ControlCenterModule: React.FC<ControlCenterModuleProps> = ({ onNavi
       {/* ========================================================================= */}
       {activeTab === 'storefront_banners' && (
         <BannerManager />
+      )}
+
+      {activeTab === 'popup_banners' && (
+        <PopupBannerManager />
       )}
 
       {/* ========================================================================= */}

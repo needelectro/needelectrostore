@@ -2308,6 +2308,75 @@ export const SELECTIVE_DELETION_MODULES: ModuleDefinition[] = [
   },
 
   {
+    key: 'popup_banners',
+    name: 'Website Popup Banners',
+    tableName: 'popup_banners',
+    category: 'website_content',
+    description: 'Dynamic promotional storefront popup banners.',
+    isProtected: false,
+    count: () => prisma.popupBanner.count(),
+    listRecords: async (opts) => {
+      const q = opts.search?.trim();
+      const where: Prisma.PopupBannerWhereInput = q
+        ? { OR: [{ title: { contains: q, mode: 'insensitive' } }, { heading: { contains: q, mode: 'insensitive' } }] }
+        : {};
+      const { skip, take } = paginate(opts);
+      const [total, rows, allRows] = await Promise.all([
+        prisma.popupBanner.count({ where }),
+        prisma.popupBanner.findMany({ where, orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }], skip, take }),
+        opts.allIds ? prisma.popupBanner.findMany({ where, select: { id: true } }) : Promise.resolve(undefined),
+      ]);
+      return {
+        total,
+        allIds: allRows?.map((r) => r.id),
+        records: rows.map((r) => ({
+          id: r.id,
+          moduleKey: 'popup_banners',
+          name: r.heading || r.title,
+          reference: `P#${r.priority}`,
+          createdAt: isoOrNull(r.createdAt),
+          status: r.isActive ? 'ACTIVE' : 'INACTIVE',
+          identifyingInfo: `${r.title} · ${r.displayFrequency}`,
+          isProtectedModule: false,
+        })),
+      };
+    },
+    fetchRawByIds: async (ids) => {
+      const rows = await prisma.popupBanner.findMany({ where: { id: { in: ids } } });
+      return rows.map((r) => ({ id: r.id, raw: r }));
+    },
+    evaluateDependencies: async (ids) => {
+      const rows = await prisma.popupBanner.findMany({ where: { id: { in: ids } } });
+      const foundMap = new Map(rows.map((r) => [r.id, r]));
+      const missingIds: string[] = [];
+      const checks: RecordDependencyCheck[] = [];
+      for (const id of ids) {
+        const b = foundMap.get(id);
+        if (!b) {
+          missingIds.push(id);
+          continue;
+        }
+        checks.push({
+          recordId: b.id,
+          moduleKey: 'popup_banners',
+          moduleName: 'Website Popup Banners',
+          recordName: b.heading || b.title,
+          reference: `P#${b.priority}`,
+          status: b.isActive ? 'ACTIVE' : 'INACTIVE',
+          eligible: true,
+          isProtectedRecord: false,
+          reasons: [],
+          dependencyCount: 0,
+        });
+      }
+      return { checks, missingIds };
+    },
+    deleteOne: async (tx, id) => {
+      await tx.popupBanner.delete({ where: { id } });
+    },
+  },
+
+  {
     key: 'gallery_posts',
     name: 'Gallery Images & Updates',
     tableName: 'gallery_posts',

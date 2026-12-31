@@ -68,8 +68,10 @@ export const CustomerModule: React.FC<CustomerModuleProps> = ({ onNavigate, init
 
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId) || customers[0];
 
-  // Customer 360 Records
-  const customerSales = selectedCustomer ? sales.filter(s => s.customerId === selectedCustomer.id) : [];
+  // Customer 360 Records (hide soft-deleted sales)
+  const customerSales = selectedCustomer
+    ? sales.filter(s => s.customerId === selectedCustomer.id && !s.isDeleted && s.status !== 'DELETED')
+    : [];
   const customerEmi = selectedCustomer ? emiAccounts.filter(e => e.customerId === selectedCustomer.id) : [];
   const customerServices = selectedCustomer ? services.filter(srv => srv.customerId === selectedCustomer.id) : [];
   const customerLedger = selectedCustomer ? ledgerEntries.filter(l => l.partyId === selectedCustomer.id) : [];

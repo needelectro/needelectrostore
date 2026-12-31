@@ -32,19 +32,21 @@ const ERP_SEARCH_MODULES: Array<{ id: string; label: string; group: string; keyw
   { id: 'service', label: 'Service & Repair', group: '03. People & Services', keywords: ['repair', 'jobs', 'workshop'] },
   { id: 'warranty', label: 'Warranty & Claims', group: '03. People & Services', keywords: ['warranty', 'claims'] },
   { id: 'employees', label: 'Employees & Technicians', group: '03. People & Services', keywords: ['staff', 'technicians', 'salary'] },
-  { id: 'website_orders', label: 'Online Store Orders', group: '04. Online Store & Content', keywords: ['online', 'ecommerce', 'web orders'] },
-  { id: 'product_reviews', label: 'Product Reviews', group: '04. Online Store & Content', keywords: ['reviews', 'ratings'] },
-  { id: 'website_management', label: 'Website Management Hub', group: '04. Online Store & Content', keywords: ['website', 'storefront'] },
-  { id: 'banners', label: 'Store Banners & Hero', group: '04. Online Store & Content', keywords: ['banners', 'slider', 'hero'] },
-  { id: 'gallery_updates', label: 'Gallery & Updates', group: '04. Online Store & Content', keywords: ['gallery', 'photos'] },
-  { id: 'guides_cms', label: 'Guides & Content CMS', group: '04. Online Store & Content', keywords: ['guides', 'cms', 'blog'] },
-  { id: 'seo_management', label: 'SEO Management', group: '04. Online Store & Content', keywords: ['seo', 'meta'] },
-  { id: 'branches', label: 'Branches & Transfers', group: '05. System & Administration', keywords: ['branches', 'transfers'] },
-  { id: 'roles', label: 'Roles & RBAC', group: '05. System & Administration', keywords: ['roles', 'permissions', 'rbac'] },
-  { id: 'control_center', label: 'System Control Center', group: '05. System & Administration', keywords: ['control', 'master', 'config'] },
-  { id: 'audit', label: 'Audit Logs', group: '05. System & Administration', keywords: ['audit', 'logs', 'history'] },
-  { id: 'legal_templates', label: 'Legal & Contract Terms', group: '05. System & Administration', keywords: ['legal', 'terms', 'contracts'] },
-  { id: 'settings', label: 'System Settings', group: '05. System & Administration', keywords: ['settings', 'preferences'] },
+  { id: 'popup_banners', label: 'Popup Banner Management', group: '04. Marketing', keywords: ['popup', 'banner', 'marketing', 'promotion', 'new year', 'modal'] },
+  { id: 'website_orders', label: 'Online Store Orders', group: '05. Online Store & Content', keywords: ['online', 'ecommerce', 'web orders'] },
+  { id: 'product_reviews', label: 'Product Reviews', group: '05. Online Store & Content', keywords: ['reviews', 'ratings'] },
+  { id: 'website_management', label: 'Website Management Hub', group: '05. Online Store & Content', keywords: ['website', 'storefront'] },
+  { id: 'banners', label: 'Store Banners & Hero', group: '05. Online Store & Content', keywords: ['banners', 'slider', 'hero'] },
+  { id: 'gallery_updates', label: 'Gallery & Updates', group: '05. Online Store & Content', keywords: ['gallery', 'photos'] },
+  { id: 'guides_cms', label: 'Guides & Content CMS', group: '05. Online Store & Content', keywords: ['guides', 'cms', 'blog'] },
+  { id: 'seo_management', label: 'SEO Management', group: '05. Online Store & Content', keywords: ['seo', 'meta'] },
+  { id: 'branches', label: 'Branches & Transfers', group: '06. System & Administration', keywords: ['branches', 'transfers'] },
+  { id: 'roles', label: 'Roles & RBAC', group: '06. System & Administration', keywords: ['roles', 'permissions', 'rbac'] },
+  { id: 'control_center', label: 'System Control Center', group: '06. System & Administration', keywords: ['control', 'master', 'config'] },
+  { id: 'selective_deletion', label: 'Selective Permanent Deletion', group: '06. System & Administration', keywords: ['delete', 'purge', 'cleanup', 'selective', 'data management'] },
+  { id: 'audit', label: 'Audit Logs', group: '06. System & Administration', keywords: ['audit', 'logs', 'history'] },
+  { id: 'legal_templates', label: 'Legal & Contract Terms', group: '06. System & Administration', keywords: ['legal', 'terms', 'contracts'] },
+  { id: 'settings', label: 'System Settings', group: '06. System & Administration', keywords: ['settings', 'preferences'] },
 ];
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
@@ -52,7 +54,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onClose,
   onNavigateToModule,
 }) => {
-  const { products, serials, customers, sales, purchases, emiAccounts, suppliers, services, hasPermission } = useERP();
+  const { products, serials, customers, sales, purchases, emiAccounts, suppliers, services, hasPermission, currentUser } = useERP();
   const [query, setQuery] = useState('');
   const [selectedSerialDetail, setSelectedSerialDetail] = useState<any | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -73,14 +75,25 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   // Strictly permission-gated search results across all authorized ERP entities
   const matchedModules = useMemo(() => {
     if (!q) return [];
-    return ERP_SEARCH_MODULES.filter(
-      (m) =>
-        hasPermission(m.id) &&
-        (m.label.toLowerCase().includes(q) ||
-          m.group.toLowerCase().includes(q) ||
-          m.keywords.some((k) => k.includes(q)))
-    ).slice(0, 4);
-  }, [q, hasPermission]);
+    return ERP_SEARCH_MODULES.filter((m) => {
+      if (m.id === 'selective_deletion' && currentUser?.role !== 'SUPER_ADMIN') return false;
+      if (m.id === 'popup_banners') {
+        const ok =
+          currentUser?.role === 'SUPER_ADMIN' ||
+          currentUser?.role === 'ADMIN' ||
+          hasPermission('banners') ||
+          hasPermission('website_management');
+        if (!ok) return false;
+      } else if (!hasPermission(m.id)) {
+        return false;
+      }
+      return (
+        m.label.toLowerCase().includes(q) ||
+        m.group.toLowerCase().includes(q) ||
+        m.keywords.some((k) => k.includes(q))
+      );
+    }).slice(0, 4);
+  }, [q, hasPermission, currentUser?.role]);
 
   const matchedProducts = useMemo(() => {
     if (!q || (!hasPermission('products') && !hasPermission('inventory'))) return [];
@@ -129,9 +142,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     return sales
       .filter(
         (s) =>
-          (s.invoiceNumber || '').toLowerCase().includes(q) ||
-          (s.customerName || '').toLowerCase().includes(q) ||
-          (s.customerPhone || '').toLowerCase().includes(q)
+          !s.isDeleted &&
+          s.status !== 'DELETED' &&
+          ((s.invoiceNumber || '').toLowerCase().includes(q) ||
+            (s.customerName || '').toLowerCase().includes(q) ||
+            (s.customerPhone || '').toLowerCase().includes(q))
       )
       .slice(0, 4);
   }, [q, sales, hasPermission]);

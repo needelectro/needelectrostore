@@ -46,11 +46,15 @@ export const EmployeeModule: React.FC<EmployeeModuleProps> = ({ onNavigate }) =>
   // Total KPIs
   const totalMonthlyPayroll = employees.reduce((sum, e) => sum + e.monthlySalary, 0);
 
-  // Calculate live sales commission for each employee
+  // Calculate live sales commission for each employee (exclude cancelled/void/deleted sales)
   const employeesWithMetrics = employees.map(emp => {
-    const empSales = sales.filter(s => 
-      s.salespersonId === emp.id || 
-      (s.salespersonName && s.salespersonName.toLowerCase().includes(emp.name.toLowerCase()))
+    const empSales = sales.filter(s =>
+      !s.isDeleted &&
+      s.status !== 'CANCELLED' &&
+      s.status !== 'VOID' &&
+      s.status !== 'DELETED' &&
+      (s.salespersonId === emp.id ||
+        (s.salespersonName && s.salespersonName.toLowerCase().includes(emp.name.toLowerCase())))
     );
     const salesClosed = empSales.reduce((sum, s) => sum + s.grandTotal, 0);
     const commissionEarned = Math.round((salesClosed * (emp.salesCommissionRate || 0)) / 100);
