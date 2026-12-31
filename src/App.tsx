@@ -47,6 +47,7 @@ import { WebsiteManagementHub } from './components/admin/WebsiteManagementHub';
 import { ImageRecoveryManager } from './components/admin/ImageRecoveryManager';
 import { LegalTemplatesModule } from './modules/LegalTemplatesModule';
 import { ProductReviewsManager } from './components/admin/ProductReviewsManager';
+import { PopupBannerManager } from './components/admin/PopupBannerManager';
 
 import { InitialSetupModal } from './components/auth/InitialSetupModal';
 import { LandingPage } from './components/landing/LandingPage';
@@ -559,6 +560,8 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
         return <ImageRecoveryManager onNavigate={handleNavigate} />;
       case 'product_reviews':
         return <ProductReviewsManager onNavigate={handleNavigate} />;
+      case 'popup_banners':
+        return <PopupBannerManager />;
       default:
         return <DashboardModule onNavigate={handleNavigate} />;
     }

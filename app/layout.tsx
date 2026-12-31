@@ -119,6 +119,7 @@ import { CartProvider } from '@/src/services/cartContext';
 import { LanguageProvider } from '@/src/services/languageContext';
 import { CustomerAuthProvider } from '@/src/services/customerAuthContext';
 import { MobileBottomNav } from '@/src/components/customer/MobileBottomNav';
+import { WebsitePopupBanner } from '@/src/components/customer/WebsitePopupBanner';
 import { PwaInstallPrompt } from '@/src/components/pwa/PwaInstallPrompt';
 import { VoiceWelcome } from '@/src/components/common/VoiceWelcome';
 
@@ -170,6 +171,7 @@ export default function RootLayout({
           <CustomerAuthProvider>
             <CartProvider>
               {children}
+              <WebsitePopupBanner />
               <MobileBottomNav />
               <PwaInstallPrompt />
               <VoiceWelcome />

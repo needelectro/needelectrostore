@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-label="Happy New Year 2027 - NEED ELECTRO">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#001B3A" />
+      <stop offset="48%" stop-color="#002B5B" />
+      <stop offset="100%" stop-color="#0052A3" />
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#008CFF" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#008CFF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowGold" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="numGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="goldRibbon" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0" />
+      <stop offset="30%" stop-color="#FCD34D" stop-opacity="0.95" />
+      <stop offset="70%" stop-color="#38BDF8" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#008CFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Deep Navy Festive Backdrop -->
+  <rect width="1200" height="480" fill="url(#bgGrad)" />
+
+  <!-- Ambient Glows -->
+  <circle cx="220" cy="110" r="240" fill="url(#glowBlue)" />
+  <circle cx="990" cy="140" r="260" fill="url(#glowBlue)" />
+  <circle cx="600" cy="240" r="280" fill="url(#glowGold)" opacity="0.45" />
+
+  <!-- Subtle Geometric Tech Grid -->
+  <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+    <line x1="0" y1="80" x2="1200" y2="80" />
+    <line x1="0" y1="160" x2="1200" y2="160" />
+    <line x1="0" y1="240" x2="1200" y2="240" />
+    <line x1="0" y1="320" x2="1200" y2="320" />
+    <line x1="0" y1="400" x2="1200" y2="400" />
+    <line x1="150" y1="0" x2="150" y2="480" />
+    <line x1="350" y1="0" x2="350" y2="480" />
+    <line x1="550" y1="0" x2="550" y2="480" />
+    <line x1="750" y1="0" x2="750" y2="480" />
+    <line x1="950" y1="0" x2="950" y2="480" />
+  </g>
+
+  <!-- Firework Burst Left (Electric Blue + Gold) -->
+  <g transform="translate(175, 135)">
+    <g stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round" opacity="0.88">
+      <line x1="0" y1="-22" x2="0" y2="-82" />
+      <line x1="0" y1="22" x2="0" y2="82" />
+      <line x1="-22" y1="0" x2="-82" y2="0" />
+      <line x1="22" y1="0" x2="82" y2="0" />
+      <line x1="-16" y1="-16" x2="-60" y2="-60" />
+      <line x1="16" y1="-16" x2="60" y2="-60" />
+      <line x1="-16" y1="16" x2="-60" y2="60" />
+      <line x1="16" y1="16" x2="60" y2="60" />
+    </g>
+    <g stroke="#FCD34D" stroke-width="1.8" stroke-linecap="round" opacity="0.9">
+      <line x1="9" y1="-22" x2="28" y2="-66" />
+      <line x1="-9" y1="-22" x2="-28" y2="-66" />
+      <line x1="22" y1="-9" x2="66" y2="-28" />
+      <line x1="22" y1="9" x2="66" y2="28" />
+      <line x1="-22" y1="-9" x2="-66" y2="-28" />
+      <line x1="-22" y1="9" x2="-66" y2="28" />
+      <line x1="9" y1="22" x2="28" y2="66" />
+      <line x1="-9" y1="22" x2="-28" y2="66" />
+    </g>
+    <circle cx="0" cy="0" r="8" fill="#FFFFFF" />
+    <circle cx="0" cy="-86" r="3.5" fill="#FDE68A" />
+    <circle cx="64" cy="-64" r="3.5" fill="#FFFFFF" />
+    <circle cx="-64" cy="64" r="3.5" fill="#38BDF8" />
+    <circle cx="86" cy="0" r="3.5" fill="#FDE68A" />
+  </g>
+
+  <!-- Firework Burst Right (Gold + White) -->
+  <g transform="translate(1025, 145)">
+    <g stroke="#FCD34D" stroke-width="2.6" stroke-linecap="round" opacity="0.9">
+      <line x1="0" y1="-24" x2="0" y2="-90" />
+      <line x1="0" y1="24" x2="0" y2="90" />
+      <line x1="-24" y1="0" x2="-90" y2="0" />
+      <line x1="24" y1="0" x2="90" y2="0" />
+      <line x1="-17" y1="-17" x2="-64" y2="-64" />
+      <line x1="17" y1="-17" x2="64" y2="-64" />
+      <line x1="-17" y1="17" x2="-64" y2="64" />
+      <line x1="17" y1="17" x2="64" y2="64" />
+    </g>
+    <g stroke="#60A5FA" stroke-width="2" stroke-linecap="round" opacity="0.85">
+      <line x1="10" y1="-24" x2="32" y2="-74" />
+      <line x1="-10" y1="-24" x2="-32" y2="-74" />
+      <line x1="24" y1="-10" x2="74" y2="-32" />
+      <line x1="24" y1="10" x2="74" y2="32" />
+      <line x1="-24" y1="-10" x2="-74" y2="-32" />
+      <line x1="-24" y1="10" x2="-74" y2="32" />
+      <line x1="10" y1="24" x2="32" y2="74" />
+      <line x1="-10" y1="24" x2="-32" y2="74" />
+    </g>
+    <circle cx="0" cy="0" r="9" fill="#FFFFFF" />
+    <circle cx="0" cy="-94" r="4" fill="#FFFFFF" />
+    <circle cx="-68" cy="-68" r="4" fill="#38BDF8" />
+    <circle cx="68" cy="68" r="4" fill="#FDE68A" />
+  </g>
+
+  <!-- Secondary Accent Firework Bottom Left -->
+  <g transform="translate(275, 365)" opacity="0.72">
+    <g stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round">
+      <line x1="0" y1="-12" x2="0" y2="-46" />
+      <line x1="0" y1="12" x2="0" y2="46" />
+      <line x1="-12" y1="0" x2="-46" y2="0" />
+      <line x1="12" y1="0" x2="46" y2="0" />
+      <line x1="-9" y1="-9" x2="-34" y2="-34" />
+      <line x1="9" y1="-9" x2="34" y2="-34" />
+      <line x1="-9" y1="9" x2="-34" y2="34" />
+      <line x1="9" y1="9" x2="34" y2="34" />
+    </g>
+    <circle cx="0" cy="0" r="4.5" fill="#FCD34D" />
+  </g>
+
+  <!-- Secondary Accent Firework Bottom Right -->
+  <g transform="translate(915, 370)" opacity="0.78">
+    <g stroke="#38BDF8" stroke-width="2" stroke-linecap="round">
+      <line x1="0" y1="-12" x2="0" y2="-50" />
+      <line x1="0" y1="12" x2="0" y2="50" />
+      <line x1="-12" y1="0" x2="-50" y2="0" />
+      <line x1="12" y1="0" x2="50" y2="0" />
+      <line x1="-9" y1="-9" x2="-36" y2="-36" />
+      <line x1="9" y1="-9" x2="36" y2="-36" />
+      <line x1="-9" y1="9" x2="-36" y2="36" />
+      <line x1="9" y1="9" x2="36" y2="36" />
+    </g>
+    <circle cx="0" cy="0" r="5" fill="#FFFFFF" />
+  </g>
+
+  <!-- Floating Celebration Sparkles & Confetti Dots -->
+  <g fill="#FDE68A" opacity="0.88">
+    <circle cx="380" cy="82" r="4" />
+    <circle cx="445" cy="118" r="2.5" />
+    <circle cx="775" cy="90" r="4" />
+    <circle cx="835" cy="128" r="3" />
+    <circle cx="420" cy="390" r="3.5" />
+    <circle cx="790" cy="405" r="4" />
+    <circle cx="105" cy="310" r="3" />
+    <circle cx="1115" cy="315" r="3.5" />
+  </g>
+  <g fill="#38BDF8" opacity="0.85">
+    <circle cx="340" cy="195" r="3.5" />
+    <circle cx="870" cy="215" r="3.5" />
+    <circle cx="515" cy="70" r="3" />
+    <circle cx="690" cy="72" r="3" />
+    <circle cx="150" cy="420" r="4" />
+    <circle cx="1065" cy="415" r="4" />
+  </g>
+
+  <!-- Festive 4-Point Stars -->
+  <g fill="#FFFFFF" opacity="0.9">
+    <path d="M315 70 L319 82 L331 86 L319 90 L315 102 L311 90 L299 86 L311 82 Z" />
+    <path d="M882 65 L886 77 L898 81 L886 85 L882 97 L878 85 L866 81 L878 77 Z" />
+    <path d="M85 225 L88 233 L96 236 L88 239 L85 247 L82 239 L74 236 L82 233 Z" />
+    <path d="M1120 245 L1123 253 L1131 256 L1123 259 L1120 267 L1117 259 L1109 256 L1117 253 Z" />
+  </g>
+
+  <!-- Center Celebration Pill Badge -->
+  <rect x="445" y="74" width="310" height="36" rx="18" fill="#008CFF" fill-opacity="0.28" stroke="#60A5FA" stroke-opacity="0.7" stroke-width="1.5" />
+  <text x="600" y="98" text-anchor="middle" fill="#E0F2FE" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" letter-spacing="3.5">
+    NEW YEAR CELEBRATION
+  </text>
+
+  <!-- Hero 2027 Typography -->
+  <text x="600" y="290" text-anchor="middle" fill="url(#numGrad)" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="184" font-weight="900" letter-spacing="8">
+    2027
+  </text>
+
+  <!-- Luminous Accent Divider Ribbon -->
+  <rect x="310" y="328" width="580" height="4" rx="2" fill="url(#goldRibbon)" />
+
+  <!-- Bottom Tech Tagline Strip -->
+  <text x="600" y="376" text-anchor="middle" fill="#FFFFFF" fill-opacity="0.92" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="4">
+    SMARTER TECHNOLOGY · TRUSTED SOLUTIONS
+  </text>
+
+  <!-- Product Category Micro Pills -->
+  <g font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#BAE6FD">
+    <text x="600" y="418" text-anchor="middle" letter-spacing="2.2">
+      LAPTOPS  •  COMPUTERS  •  CCTV SECURITY  •  GADGETS  •  ELECTRICAL
+    </text>
+  </g>
+</svg>

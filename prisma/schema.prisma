@@ -1770,4 +1770,51 @@ model SelectiveDeletionBackup {
   @@map("selective_deletion_backups")
 }
 
+// ---------------------------------------------------------
+// 36. DYNAMIC WEBSITE POPUP BANNER MANAGEMENT SYSTEM
+// ---------------------------------------------------------
+
+model PopupBanner {
+  id                  String    @id
+  title               String
+  heading             String
+  subheading          String?
+  description         String?   @db.Text
+  desktopImageUrl     String?   @map("desktop_image_url")
+  mobileImageUrl      String?   @map("mobile_image_url")
+  ctaText             String?   @map("cta_text")
+  ctaUrl              String?   @map("cta_url")
+  secondaryCtaText    String?   @map("secondary_cta_text")
+  secondaryCtaUrl     String?   @map("secondary_cta_url")
+  isActive            Boolean   @default(true) @map("is_active")
+  startAt             DateTime? @map("start_at")
+  endAt               DateTime? @map("end_at")
+  displayFrequency    String    @default("ONCE_PER_DAY") @map("display_frequency") // EVERY_VISIT, ONCE_PER_SESSION, ONCE_PER_DAY, CUSTOM_HOURS
+  customIntervalHours Int       @default(24) @map("custom_interval_hours")
+  displayDelay        Int       @default(1000) @map("display_delay") // milliseconds
+  displayPages        Json      @default("{\"mode\":\"ALL\",\"paths\":[]}") @map("display_pages")
+  priority            Int       @default(10)
+  showCta             Boolean   @default(true) @map("show_cta")
+  showSecondaryCta    Boolean   @default(true) @map("show_secondary_cta")
+  showCloseButton     Boolean   @default(true) @map("show_close_button")
+  closeOnOverlayClick Boolean   @default(true) @map("close_on_overlay_click")
+  overlayOpacity      Decimal   @default(0.65) @map("overlay_opacity") @db.Decimal(3, 2)
+  animationStyle      String    @default("SCALE_FADE") @map("animation_style") // SCALE_FADE, SLIDE_UP, FADE, ZOOM_BOUNCE
+  targetAudience      String    @default("ALL") @map("target_audience") // ALL, LOGGED_IN_CUSTOMERS
+  desktopImageWidth   Int?      @default(1200) @map("desktop_image_width")
+  desktopImageHeight  Int?      @default(480) @map("desktop_image_height")
+  mobileImageWidth    Int?      @default(800) @map("mobile_image_width")
+  mobileImageHeight   Int?      @default(520) @map("mobile_image_height")
+  showLogo            Boolean   @default(true) @map("show_logo")
+  themeStyle          String    @default("FESTIVE_NEW_YEAR") @map("theme_style") // FESTIVE_NEW_YEAR, ELECTRIC_BLUE, DARK_NAVY, LIGHT_GLASS
+  createdBy           String?   @map("created_by")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([isActive])
+  @@index([priority])
+  @@index([startAt, endAt])
+  @@map("popup_banners")
+}
+
 

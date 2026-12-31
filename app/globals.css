@@ -42,3 +42,81 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--brand-primary);
 }
+
+/* ==========================================================================
+   DYNAMIC WEBSITE POPUP BANNER ANIMATIONS
+   ========================================================================== */
+@keyframes nePopupScaleFade {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes nePopupSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nePopupFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nePopupZoomBounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes neFestivePulse {
+  0%, 100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ne-popup-anim-scale-fade {
+  animation: nePopupScaleFade 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ne-popup-anim-slide-up {
+  animation: nePopupSlideUp 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ne-popup-anim-fade {
+  animation: nePopupFade 240ms ease-out forwards;
+}
+
+.ne-popup-anim-zoom-bounce {
+  animation: nePopupZoomBounce 360ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.ne-popup-festive-shimmer {
+  animation: neFestivePulse 3.6s ease-in-out infinite;
+}

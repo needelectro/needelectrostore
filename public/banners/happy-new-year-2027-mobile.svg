@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520" role="img" aria-label="Happy New Year 2027 - NEED ELECTRO Mobile Banner">
+  <defs>
+    <linearGradient id="mBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#001936" />
+      <stop offset="50%" stop-color="#002B5B" />
+      <stop offset="100%" stop-color="#0066CC" />
+    </linearGradient>
+    <radialGradient id="mGlow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#008CFF" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#008CFF" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="mNum" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="mRibbon" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0" />
+      <stop offset="30%" stop-color="#FCD34D" stop-opacity="0.95" />
+      <stop offset="70%" stop-color="#38BDF8" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#008CFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="520" fill="url(#mBg)" />
+  <circle cx="400" cy="240" r="300" fill="url(#mGlow)" />
+
+  <!-- Subtle Grid -->
+  <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+    <line x1="0" y1="100" x2="800" y2="100" />
+    <line x1="0" y1="200" x2="800" y2="200" />
+    <line x1="0" y1="300" x2="800" y2="300" />
+    <line x1="0" y1="400" x2="800" y2="400" />
+    <line x1="160" y1="0" x2="160" y2="520" />
+    <line x1="400" y1="0" x2="400" y2="520" />
+    <line x1="640" y1="0" x2="640" y2="520" />
+  </g>
+
+  <!-- Firework Top Left -->
+  <g transform="translate(115, 115)">
+    <g stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round" opacity="0.9">
+      <line x1="0" y1="-18" x2="0" y2="-68" />
+      <line x1="0" y1="18" x2="0" y2="68" />
+      <line x1="-18" y1="0" x2="-68" y2="0" />
+      <line x1="18" y1="0" x2="68" y2="0" />
+      <line x1="-13" y1="-13" x2="-48" y2="-48" />
+      <line x1="13" y1="-13" x2="48" y2="-48" />
+      <line x1="-13" y1="13" x2="-48" y2="48" />
+      <line x1="13" y1="13" x2="48" y2="48" />
+    </g>
+    <circle cx="0" cy="0" r="7" fill="#FDE68A" />
+  </g>
+
+  <!-- Firework Top Right -->
+  <g transform="translate(685, 125)">
+    <g stroke="#FCD34D" stroke-width="2.6" stroke-linecap="round" opacity="0.92">
+      <line x1="0" y1="-18" x2="0" y2="-72" />
+      <line x1="0" y1="18" x2="0" y2="72" />
+      <line x1="-18" y1="0" x2="-72" y2="0" />
+      <line x1="18" y1="0" x2="72" y2="0" />
+      <line x1="-13" y1="-13" x2="-52" y2="-52" />
+      <line x1="13" y1="-13" x2="52" y2="-52" />
+      <line x1="-13" y1="13" x2="-52" y2="52" />
+      <line x1="13" y1="13" x2="52" y2="52" />
+    </g>
+    <circle cx="0" cy="0" r="7.5" fill="#FFFFFF" />
+  </g>
+
+  <!-- Stars & Dots -->
+  <g fill="#FDE68A" opacity="0.9">
+    <circle cx="240" cy="82" r="4" />
+    <circle cx="565" cy="85" r="4" />
+    <circle cx="110" cy="415" r="4" />
+    <circle cx="695" cy="410" r="4.5" />
+  </g>
+  <g fill="#FFFFFF" opacity="0.9">
+    <path d="M185 435 L189 447 L201 451 L189 455 L185 467 L181 455 L169 451 L181 447 Z" />
+    <path d="M625 430 L629 442 L641 446 L629 450 L625 462 L621 450 L609 446 L621 442 Z" />
+  </g>
+
+  <!-- Celebration Pill -->
+  <rect x="240" y="78" width="320" height="40" rx="20" fill="#008CFF" fill-opacity="0.32" stroke="#60A5FA" stroke-opacity="0.75" stroke-width="1.5" />
+  <text x="400" y="104" text-anchor="middle" fill="#E0F2FE" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" letter-spacing="3.5">
+    NEW YEAR CELEBRATION
+  </text>
+
+  <!-- Hero 2027 -->
+  <text x="400" y="315" text-anchor="middle" fill="url(#mNum)" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="192" font-weight="900" letter-spacing="6">
+    2027
+  </text>
+
+  <!-- Divider Ribbon -->
+  <rect x="170" y="358" width="460" height="4.5" rx="2" fill="url(#mRibbon)" />
+
+  <text x="400" y="410" text-anchor="middle" fill="#FFFFFF" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">
+    SMARTER TECHNOLOGY
+  </text>
+  <text x="400" y="446" text-anchor="middle" fill="#BAE6FD" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2">
+    LAPTOPS • PC • CCTV • GADGETS • ELECTRICAL
+  </text>
+</svg>

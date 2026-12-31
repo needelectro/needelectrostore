@@ -938,6 +938,44 @@ export const api = {
       a.remove();
       URL.revokeObjectURL(url);
     },
+  },
+
+  // 28. Marketing — Dynamic Website Popup Banner Management
+  popupBanners: {
+    list: () =>
+      request<{ success: boolean; data: any[] }>('/api/admin/popup-banners'),
+    create: (payload: any) =>
+      request<{ success: boolean; message: string; data: any }>('/api/admin/popup-banners', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    update: (id: string, payload: any) =>
+      request<{ success: boolean; message: string; data: any }>(`/api/admin/popup-banners/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    toggle: (id: string, patch: { isActive?: boolean; priority?: number }) =>
+      request<{ success: boolean; data: any }>(`/api/admin/popup-banners/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    remove: (id: string) =>
+      request<{ success: boolean; message: string }>(`/api/admin/popup-banners/${id}`, {
+        method: 'DELETE',
+      }),
+    uploadImage: (file: File, variant: 'desktop' | 'mobile') => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('variant', variant);
+      return uploadRequest<{
+        success: boolean;
+        publicUrl: string;
+        variant: 'desktop' | 'mobile';
+        width?: number;
+        height?: number;
+        sizeBytes?: number;
+      }>('/api/admin/popup-banners/upload', formData);
+    },
   }
 };
 

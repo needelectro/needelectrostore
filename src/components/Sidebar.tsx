@@ -6,7 +6,7 @@ import {
   PieChart, BookOpen, UserCheck, GitFork, BarChart3,
   Lock, ScrollText, Settings, ChevronRight, ChevronDown, LogOut, RotateCcw,
   Sliders, Landmark, User, Globe, X, ShoppingBag, Sparkles, FileText,
-  Scale, Camera, Star, Search, PanelLeftClose, PanelLeftOpen, Trash2
+  Scale, Camera, Star, Search, PanelLeftClose, PanelLeftOpen, Trash2, Megaphone
 } from 'lucide-react';
 import { NeedElectroLogo } from './NeedElectroLogo';
 import { UserProfileModal } from './UserProfileModal';
@@ -208,8 +208,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ],
       },
       {
-        id: 'store',
+        id: 'marketing',
         code: '04',
+        label: isBangla ? 'মার্কেটিং ও প্রমোশন' : 'MARKETING',
+        defaultOpen: true,
+        items: [
+          { id: 'popup_banners', label: isBangla ? 'পপআপ ব্যানার ম্যানেজমেন্ট' : 'Popup Banner Management', icon: Megaphone, badge: 'NEW', badgeTone: 'info' },
+        ],
+      },
+      {
+        id: 'store',
+        code: '05',
         label: isBangla ? 'অনলাইন স্টোর ও কনটেন্ট' : 'ONLINE STORE & CONTENT',
         defaultOpen: false,
         items: [
@@ -224,7 +233,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       },
       {
         id: 'system',
-        code: '05',
+        code: '06',
         label: isBangla ? 'সিস্টেম ও অ্যাডমিনিস্ট্রেশন' : 'SYSTEM & ADMINISTRATION',
         defaultOpen: false,
         items: [
@@ -259,6 +268,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ...group,
         items: group.items.filter((item) => {
           if (item.id === 'selective_deletion' && currentUser?.role !== 'SUPER_ADMIN') return false;
+          if (item.id === 'popup_banners') {
+            return currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'ADMIN' || hasPermission('banners') || hasPermission('website_management');
+          }
           if (!hasPermission(item.id)) return false;
           if (!filterTerm) return true;
           return (

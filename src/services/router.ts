@@ -63,6 +63,8 @@ export function getModuleUrl(module: string, param?: string): string {
       return param ? `/control-center/${encodeURIComponent(param)}` : '/control-center';
     case 'selective_deletion':
       return '/platform-data-management/selective-deletion';
+    case 'popup_banners':
+      return '/marketing/popup-banners';
     case 'seo_management':
       return '/seo-management';
     case 'guides_cms':
@@ -597,6 +599,24 @@ export function parseRoute(pathname: string = '', search: string = ''): ParsedRo
     return {
       module: 'control_center',
       param,
+      isLogin: false,
+      isLanding: false,
+      isProtected: true,
+      fullPath,
+      pathname: cleanPath,
+      searchParams,
+    };
+  }
+
+  // 24B. Marketing -> Popup Banner Management
+  if (
+    cleanPath === '/marketing/popup-banners' ||
+    cleanPath === '/admin/marketing/popup-banners' ||
+    cleanPath === '/popup-banners' ||
+    cleanPath === '/popup_banners'
+  ) {
+    return {
+      module: 'popup_banners',
       isLogin: false,
       isLanding: false,
       isProtected: true,
