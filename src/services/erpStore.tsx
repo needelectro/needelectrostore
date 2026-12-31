@@ -249,9 +249,9 @@ interface ERPContextType {
   updateEMIAccount: (accountId: string, updates: Partial<EMIAccount>) => Promise<{ success: boolean; error?: string }>;
   deleteEMIAccount: (accountId: string) => Promise<{ success: boolean; error?: string }>;
   deleteProduct: (productId: string) => Promise<{ success: boolean; error?: string }>;
-  deleteCustomer: (customerId: string) => Promise<{ success: boolean; error?: string }>;
+  deleteCustomer: (customerId: string, force?: boolean) => Promise<{ success: boolean; error?: string; requiresForce?: boolean; linkedCounts?: Record<string, number> }>;
   updateSupplier: (supplierId: string, updates: Partial<Supplier>) => Promise<{ success: boolean; error?: string }>;
-  deleteSupplier: (supplierId: string) => Promise<{ success: boolean; error?: string }>;
+  deleteSupplier: (supplierId: string, force?: boolean) => Promise<{ success: boolean; error?: string; requiresForce?: boolean; linkedCounts?: Record<string, number> }>;
   updatePurchase: (purchaseId: string, updates: Partial<Purchase>) => Promise<{ success: boolean; error?: string }>;
   deletePurchase: (purchaseId: string) => Promise<{ success: boolean; error?: string }>;
   updateReturn: (returnId: string, updates: Partial<ProductReturn>) => Promise<{ success: boolean; error?: string }>;
@@ -2592,16 +2592,27 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const deleteCustomer = async (customerId: string): Promise<{ success: boolean; error?: string }> => {
+  const deleteCustomer = async (
+    customerId: string,
+    force = false
+  ): Promise<{ success: boolean; error?: string; requiresForce?: boolean; linkedCounts?: Record<string, number> }> => {
     try {
       const c = customers.find(x => x.id === customerId);
-      const res = await api.customers.deleteCustomer(customerId);
+      const res = await api.customers.deleteCustomer(customerId, force);
       if (!res || !res.success) throw new Error((res as any)?.error || 'Failed to delete customer.');
       await refreshFromDatabase();
-      logAction('CUSTOMER', 'SUPER_ADMIN_DELETE_CUSTOMER', customerId, `Deleted customer ${c?.name || customerId}`);
+      logAction('CUSTOMER', force ? 'SUPER_ADMIN_FORCE_DELETE_CUSTOMER' : 'SUPER_ADMIN_DELETE_CUSTOMER', customerId, `Deleted customer ${c?.name || customerId}`);
       addToast('info', 'Customer Deleted', `Customer ${c?.name || customerId} removed.`);
       return { success: true };
     } catch (err: any) {
+      if (err?.data?.requiresForce) {
+        return {
+          success: false,
+          error: err.message,
+          requiresForce: true,
+          linkedCounts: err.data.linkedCounts,
+        };
+      }
       addToast('error', 'Delete Failed', err.message);
       return { success: false, error: err.message };
     }
@@ -2621,16 +2632,27 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const deleteSupplier = async (supplierId: string): Promise<{ success: boolean; error?: string }> => {
+  const deleteSupplier = async (
+    supplierId: string,
+    force = false
+  ): Promise<{ success: boolean; error?: string; requiresForce?: boolean; linkedCounts?: Record<string, number> }> => {
     try {
       const s = suppliers.find(x => x.id === supplierId);
-      const res = await api.suppliers.deleteSupplier(supplierId);
+      const res = await api.suppliers.deleteSupplier(supplierId, force);
       if (!res || !res.success) throw new Error((res as any)?.error || 'Failed to delete supplier.');
       await refreshFromDatabase();
-      logAction('PURCHASE', 'SUPER_ADMIN_DELETE_SUPPLIER', supplierId, `Deleted supplier ${s?.name || supplierId}`);
+      logAction('PURCHASE', force ? 'SUPER_ADMIN_FORCE_DELETE_SUPPLIER' : 'SUPER_ADMIN_DELETE_SUPPLIER', supplierId, `Deleted supplier ${s?.name || supplierId}`);
       addToast('info', 'Supplier Deleted', `Supplier ${s?.name || supplierId} removed.`);
       return { success: true };
     } catch (err: any) {
+      if (err?.data?.requiresForce) {
+        return {
+          success: false,
+          error: err.message,
+          requiresForce: true,
+          linkedCounts: err.data.linkedCounts,
+        };
+      }
       addToast('error', 'Delete Failed', err.message);
       return { success: false, error: err.message };
     }

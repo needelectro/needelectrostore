@@ -137,7 +137,14 @@ export const CustomerModule: React.FC<CustomerModuleProps> = ({ onNavigate, init
     if (!window.confirm(`⚠️ Are you sure you want to delete customer "${c.name}" (${c.phone})?\n\nThis will remove their profile.`)) {
       return;
     }
-    const res = await deleteCustomer(c.id);
+    let res = await deleteCustomer(c.id);
+    if (!res.success && res.requiresForce) {
+      const confirmForce = window.confirm(
+        `⚠️ LINKED RECORDS DETECTED\n\n${res.error}\n\nClick OK to FORCE DELETE "${c.name}" along with all linked invoices, EMI accounts, and payment records (stock & ledger entries will be automatically reversed).`
+      );
+      if (!confirmForce) return;
+      res = await deleteCustomer(c.id, true);
+    }
     if (!res.success) {
       alert('Delete failed: ' + (res.error || 'Unknown error'));
     } else {

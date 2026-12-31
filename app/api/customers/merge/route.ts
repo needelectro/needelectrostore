@@ -44,6 +44,46 @@ export async function POST(req: NextRequest) {
         data: { customerId: target.id, customerName: target.name },
       });
 
+      // Move Customer Payments, EMI Payments, Website Orders, Quotations, Warranty, Returns & Serials
+      await tx.customerPayment.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: target.id, customerName: target.name },
+      });
+      await tx.eMIPayment.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: target.id, customerName: target.name },
+      });
+      await tx.websiteOrder.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: target.id },
+      });
+      await tx.quotation.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: target.id },
+      });
+      await tx.warrantyClaim.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: target.id, customerName: target.name },
+      });
+      await tx.productReturn.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: target.id, customerName: target.name },
+      });
+      await tx.productSerial.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: target.id },
+      });
+      await tx.productReview.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: null },
+      });
+      await tx.reviewReport.updateMany({
+        where: { customerId: source.id },
+        data: { customerId: null },
+      });
+      await tx.reviewVote.deleteMany({ where: { customerId: source.id } });
+      await tx.customerSession.deleteMany({ where: { customerId: source.id } });
+
       // Update target customer balance
       await tx.customer.update({
         where: { id: target.id },

@@ -160,7 +160,7 @@ export const MasterEntityHub: React.FC<MasterEntityHubProps> = ({
     }
 
     try {
-      let res: { success: boolean; error?: string } = { success: false };
+      let res: { success: boolean; error?: string; requiresForce?: boolean; linkedCounts?: Record<string, number> } = { success: false };
       switch (selectedEntity) {
         case 'sales':
           res = await deleteSale(record.id);
@@ -179,9 +179,23 @@ export const MasterEntityHub: React.FC<MasterEntityHubProps> = ({
           break;
         case 'customers':
           res = await deleteCustomer(record.id);
+          if (!res.success && res.requiresForce) {
+            const confirmForce = window.confirm(
+              `⚠️ LINKED RECORDS DETECTED\n\n${res.error}\n\nClick OK to FORCE DELETE "${recordLabel}" along with all linked invoices, EMI accounts, and payment records (stock & ledger entries will be automatically reversed).`
+            );
+            if (!confirmForce) return;
+            res = await deleteCustomer(record.id, true);
+          }
           break;
         case 'suppliers':
           res = await deleteSupplier(record.id);
+          if (!res.success && res.requiresForce) {
+            const confirmForce = window.confirm(
+              `⚠️ LINKED RECORDS DETECTED\n\n${res.error}\n\nClick OK to FORCE DELETE "${recordLabel}" along with all linked purchases and payment records (stock & ledger entries will be automatically reversed).`
+            );
+            if (!confirmForce) return;
+            res = await deleteSupplier(record.id, true);
+          }
           break;
         case 'services':
           res = await deleteServiceJob(record.id);

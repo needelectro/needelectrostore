@@ -329,8 +329,8 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(customerData)
       }),
-    deleteCustomer: (id: string) =>
-      request<{ success: boolean; message: string }>(`/api/customers/${id}`, {
+    deleteCustomer: (id: string, force = false) =>
+      request<{ success: boolean; message: string }>(`/api/customers/${id}${force ? '?force=true' : ''}`, {
         method: 'DELETE'
       }),
     getLedger: (id: string) =>
@@ -360,8 +360,8 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(updates)
       }),
-    deleteSupplier: (id: string) =>
-      request<{ success: boolean; message: string }>(`/api/suppliers/${id}`, {
+    deleteSupplier: (id: string, force = false) =>
+      request<{ success: boolean; message: string }>(`/api/suppliers/${id}${force ? '?force=true' : ''}`, {
         method: 'DELETE'
       }),
     recordPayment: (id: string, payload: any) =>

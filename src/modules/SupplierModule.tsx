@@ -101,7 +101,14 @@ export const SupplierModule: React.FC<SupplierModuleProps> = ({ onNavigate }) =>
     if (!window.confirm(`⚠️ Are you sure you want to delete supplier "${s.company}" (${s.name})?\n\nThis will remove the supplier profile from the ERP.`)) {
       return;
     }
-    const res = await deleteSupplier(s.id);
+    let res = await deleteSupplier(s.id);
+    if (!res.success && res.requiresForce) {
+      const confirmForce = window.confirm(
+        `⚠️ LINKED RECORDS DETECTED\n\n${res.error}\n\nClick OK to FORCE DELETE "${s.company}" along with all linked purchases and payment records (stock & ledger entries will be automatically reversed).`
+      );
+      if (!confirmForce) return;
+      res = await deleteSupplier(s.id, true);
+    }
     if (!res.success) {
       alert('Delete failed: ' + (res.error || 'Unknown error'));
     }
