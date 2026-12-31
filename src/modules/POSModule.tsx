@@ -602,8 +602,14 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
                       Stock: {prod.currentStock}
                     </div>
                   </div>
-                  <button className="btn btn-primary btn-sm pos-card-add-btn" style={{ padding: '0.3rem 0.5rem' }}>
-                    <Plus size={14} />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm pos-card-add-btn"
+                    style={{ padding: '0.3rem 0.6rem', fontSize: '0.72rem' }}
+                    aria-label={`Add ${prod.name} to cart`}
+                  >
+                    <Plus size={13} />
+                    <span className="pos-add-text">Add</span>
                   </button>
                 </div>
               </div>
@@ -775,10 +781,18 @@ export const POSModule: React.FC<POSModuleProps> = ({ onNavigate }) => {
 
             {/* Checkout Action Button */}
             <button
-              className="btn btn-success btn-lg"
+              type="button"
+              className="btn btn-primary btn-lg"
               onClick={handleOpenCheckout}
               disabled={cart.length === 0}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem',
+                fontWeight: 800,
+              }}
             >
               <CreditCard size={18} />
               Proceed to Payment (৳{grandTotal.toLocaleString()})

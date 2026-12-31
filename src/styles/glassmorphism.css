@@ -1,60 +1,30 @@
 /* ==========================================================================
-   NEED ELECTRO — Glassmorphism Design System & Utility Classes
-   Brand: Electric Blue (#008CFF), Dark Navy (#002B5B), White (#FFFFFF)
+   NEED ELECTRO — Unified Light Glassmorphism Design System
+   Brand: Electric Blue (#008CFF), Dark Navy (#002B5B), White (#FFFFFF), Light Grey (#F4F6F8)
    ========================================================================== */
 
-:root {
-  /* Glass Surface Tokens - Light Mode */
-  --glass-surface: rgba(255, 255, 255, 0.75);
-  --glass-surface-hover: rgba(255, 255, 255, 0.88);
-  --glass-surface-subtle: rgba(255, 255, 255, 0.55);
-  --glass-surface-solid: rgba(255, 255, 255, 0.95);
-  --glass-border: rgba(0, 43, 91, 0.08);
-  --glass-border-focus: rgba(0, 140, 255, 0.45);
-  --glass-shadow: 0 8px 32px 0 rgba(0, 43, 91, 0.06);
-  --glass-shadow-lg: 0 16px 48px -8px rgba(0, 43, 91, 0.12);
-  --glass-blur: blur(14px);
-  --glass-blur-heavy: blur(24px);
-}
-
-[data-theme='dark'] {
-  /* Glass Surface Tokens - Dark Mode */
-  --glass-surface: rgba(8, 22, 33, 0.72);
-  --glass-surface-hover: rgba(13, 34, 52, 0.85);
-  --glass-surface-subtle: rgba(6, 17, 26, 0.55);
-  --glass-surface-solid: rgba(8, 22, 33, 0.95);
-  --glass-border: rgba(255, 255, 255, 0.09);
-  --glass-border-focus: rgba(0, 140, 255, 0.55);
-  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35);
-  --glass-shadow-lg: 0 16px 48px -8px rgba(0, 0, 0, 0.65);
-  --glass-blur: blur(16px);
-  --glass-blur-heavy: blur(28px);
-}
-
-/* Glass Panels */
+/* Shared Reusable Glass Surface Utilities */
 .glass-panel {
   background: var(--glass-surface);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--glass-border-outer);
   box-shadow: var(--glass-shadow);
-  border-radius: var(--radius-lg, 14px);
-  transition: all var(--transition-normal, 250ms cubic-bezier(0.4, 0, 0.2, 1));
+  border-radius: var(--radius-lg, 15px);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
 }
 
 .glass-panel-subtle {
   background: var(--glass-surface-subtle);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 11px);
 }
 
 .glass-panel-solid {
   background: var(--glass-surface-solid);
   backdrop-filter: var(--glass-blur-heavy);
   -webkit-backdrop-filter: var(--glass-blur-heavy);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--glass-border-outer);
   box-shadow: var(--glass-shadow-lg);
   border-radius: var(--radius-xl, 20px);
 }
@@ -64,75 +34,76 @@
   background: var(--glass-surface);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--glass-border-outer);
   box-shadow: var(--glass-shadow);
-  border-radius: var(--radius-lg, 14px);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), 
-              box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), 
-              border-color 0.2s ease,
-              background 0.2s ease;
+  border-radius: var(--radius-lg, 15px);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 }
 
 .glass-card:hover {
   background: var(--glass-surface-hover);
   border-color: var(--glass-border-focus);
-  transform: translateY(-2px);
-  box-shadow: var(--glass-shadow-lg), 0 0 20px rgba(0, 140, 255, 0.15);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md), 0 0 0 1px rgba(0, 140, 255, 0.08);
 }
 
-/* Glass Inputs & Forms */
+/* Glass Popover & Dropdown Menus */
+.glass-popover {
+  background: var(--glass-surface-solid) !important;
+  backdrop-filter: var(--glass-blur-heavy);
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+  border: 1px solid var(--glass-border-outer) !important;
+  box-shadow: var(--glass-shadow-lg) !important;
+}
+
+/* Glass Inputs */
 .glass-input {
-  background: var(--glass-surface-subtle) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  border: 1px solid var(--glass-border) !important;
+  background: var(--bg-input) !important;
+  border: 1px solid var(--border-color) !important;
   color: var(--text-primary) !important;
-  border-radius: var(--radius-md, 10px) !important;
-  transition: all 0.2s ease !important;
+  border-radius: var(--radius-md, 11px) !important;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast) !important;
 }
 
 .glass-input:focus {
-  background: var(--glass-surface) !important;
+  background: var(--bg-input-focus) !important;
   border-color: var(--brand-primary, #008CFF) !important;
-  box-shadow: 0 0 0 3px rgba(0, 140, 255, 0.2) !important;
+  box-shadow: 0 0 0 3px rgba(0, 140, 255, 0.18) !important;
   outline: none !important;
 }
 
 /* Glass Buttons */
 .glass-button {
   background: var(--glass-surface);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--border-color);
   color: var(--text-primary);
-  border-radius: var(--radius-md, 10px);
+  border-radius: var(--radius-md, 11px);
   font-weight: 700;
-  transition: all 0.2s ease;
+  box-shadow: var(--shadow-sm);
+  transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
   cursor: pointer;
 }
 
 .glass-button:hover {
   background: var(--glass-surface-hover);
   border-color: var(--glass-border-focus);
-  transform: translateY(-1px);
+  color: var(--brand-primary);
 }
 
 .glass-button-primary {
-  background: linear-gradient(135deg, rgba(0, 140, 255, 0.9) 0%, rgba(0, 43, 91, 0.9) 100%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: linear-gradient(135deg, #008CFF 0%, #0072D6 100%);
   border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #ffffff;
-  box-shadow: 0 4px 15px rgba(0, 140, 255, 0.3);
-  border-radius: var(--radius-md, 10px);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(0, 140, 255, 0.28);
+  border-radius: var(--radius-md, 11px);
   font-weight: 700;
-  transition: all 0.2s ease;
+  transition: filter var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
   cursor: pointer;
 }
 
 .glass-button-primary:hover {
-  background: linear-gradient(135deg, #008CFF 0%, #002B5B 100%);
-  box-shadow: 0 6px 22px rgba(0, 140, 255, 0.45);
+  filter: brightness(1.04);
+  box-shadow: 0 6px 20px rgba(0, 140, 255, 0.38);
   transform: translateY(-1px);
 }
 
@@ -146,42 +117,40 @@
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid transparent;
 }
 
 .glass-badge-blue {
-  background: rgba(0, 140, 255, 0.12);
-  border-color: rgba(0, 140, 255, 0.28);
-  color: #008CFF;
+  background: rgba(0, 140, 255, 0.11);
+  border-color: rgba(0, 140, 255, 0.24);
+  color: #0072D6;
 }
 
 .glass-badge-green {
   background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.28);
-  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.25);
+  color: #059669;
 }
 
 .glass-badge-amber {
   background: rgba(245, 158, 11, 0.12);
   border-color: rgba(245, 158, 11, 0.28);
-  color: #f59e0b;
+  color: #B45309;
 }
 
 .glass-badge-rose {
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.28);
-  color: #ef4444;
+  background: rgba(239, 68, 68, 0.11);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #DC2626;
 }
 
 /* Glass Navigation Bar */
 .glass-navbar {
-  background: var(--glass-surface-solid);
-  backdrop-filter: var(--glass-blur-heavy);
-  -webkit-backdrop-filter: var(--glass-blur-heavy);
-  border-bottom: 1px solid var(--glass-border);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  background: var(--glass-header);
+  backdrop-filter: var(--glass-blur-nav);
+  -webkit-backdrop-filter: var(--glass-blur-nav);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 4px 20px rgba(0, 43, 91, 0.04);
 }
 
 /* Safe Area Utility */
@@ -189,29 +158,65 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 16px));
 }
 
-/* Fallback for browsers that do NOT support backdrop-filter */
-@supports not (backdrop-filter: blur(10px)) {
+/* Solid Fallback when backdrop-filter is unsupported */
+@supports not ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
   .glass-panel,
   .glass-card,
   .glass-panel-subtle,
-  .glass-navbar {
-    background: #081621 !important;
+  .glass-panel-solid,
+  .glass-popover,
+  .glass-navbar,
+  .sidebar,
+  .header,
+  .erp-card,
+  .kpi-card,
+  .ne-dash-card,
+  .ne-dash-kpi-card,
+  .modal-content {
+    background: #FFFFFF !important;
   }
-  [data-theme='light'] .glass-panel,
-  [data-theme='light'] .glass-card,
-  [data-theme='light'] .glass-panel-subtle,
-  [data-theme='light'] .glass-navbar {
-    background: #ffffff !important;
+
+  [data-theme='dark'] .glass-panel,
+  [data-theme='dark'] .glass-card,
+  [data-theme='dark'] .glass-panel-subtle,
+  [data-theme='dark'] .glass-panel-solid,
+  [data-theme='dark'] .glass-popover,
+  [data-theme='dark'] .glass-navbar,
+  [data-theme='dark'] .sidebar,
+  [data-theme='dark'] .header,
+  [data-theme='dark'] .erp-card,
+  [data-theme='dark'] .kpi-card,
+  [data-theme='dark'] .ne-dash-card,
+  [data-theme='dark'] .ne-dash-kpi-card,
+  [data-theme='dark'] .modal-content {
+    background: #0D1E2E !important;
   }
 }
 
-/* Accessibility: Respect Reduced Motion */
+/* Accessibility: Keyboard Focus Ring */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #008CFF;
+  outline-offset: 2px;
+}
+
+/* Accessibility & Performance: Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .glass-card,
   .glass-panel,
   .glass-button,
-  .glass-button-primary {
-    transition: none !important;
+  .glass-button-primary,
+  .erp-card,
+  .kpi-card,
+  .ne-dash-kpi-card {
     transform: none !important;
   }
 }
@@ -227,4 +232,3 @@ html[lang='bn'] textarea {
   font-family: var(--font-bangla) !important;
   line-height: 1.6;
 }
-

@@ -296,8 +296,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className={`sidebar no-print ${isOpen ? 'sidebar-open' : ''} ${isCollapsed ? 'sidebar-collapsed' : ''}`}
         style={{
           width: isCollapsed ? 'var(--sidebar-collapsed-width)' : 'var(--sidebar-width)',
-          background: 'var(--bg-sidebar)',
-          borderRight: '1px solid var(--border-color)',
+          background: 'var(--glass-sidebar)',
+          backdropFilter: 'var(--glass-blur-nav)',
+          WebkitBackdropFilter: 'var(--glass-blur-nav)',
+          borderRight: '1px solid var(--glass-border-outer)',
+          boxShadow: '2px 0 24px rgba(0, 43, 91, 0.04)',
           display: 'flex',
           flexDirection: 'column',
           height: '100vh',
@@ -484,9 +487,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             height: isCollapsed ? '38px' : 'auto',
                             minHeight: '36px',
                             margin: isCollapsed ? '0 auto' : 0,
-                            borderRadius: '8px',
-                            background: isActive ? '#008CFF' : 'transparent',
-                            border: '1px solid transparent',
+                            borderRadius: '9px',
+                            background: isActive ? 'linear-gradient(135deg, #008CFF 0%, #0072D6 100%)' : 'transparent',
+                            border: '1px solid',
+                            borderColor: isActive ? 'rgba(255,255,255,0.22)' : 'transparent',
+                            boxShadow: isActive ? '0 4px 14px rgba(0, 140, 255, 0.26)' : 'none',
                             color: isActive ? '#ffffff' : 'var(--text-secondary)',
                             fontWeight: isActive ? 700 : 500,
                             fontSize: '0.8rem',
@@ -564,7 +569,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div
           style={{
             borderTop: '1px solid var(--border-color)',
-            background: 'var(--bg-sidebar)',
+            background: 'var(--glass-surface-subtle)',
             flexShrink: 0,
             paddingBottom: 'env(safe-area-inset-bottom, 0px)',
           }}

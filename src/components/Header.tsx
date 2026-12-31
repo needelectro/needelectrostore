@@ -77,9 +77,11 @@ export const Header: React.FC<HeaderProps> = ({
       className="header no-print"
       style={{
         height: 'var(--header-height)',
-        background: 'var(--bg-header)',
-        backdropFilter: 'blur(10px)',
-        borderBottom: '1px solid var(--border-color)',
+        background: 'var(--glass-header)',
+        backdropFilter: 'var(--glass-blur-nav)',
+        WebkitBackdropFilter: 'var(--glass-blur-nav)',
+        borderBottom: '1px solid var(--glass-border-outer)',
+        boxShadow: '0 4px 20px rgba(0, 43, 91, 0.04)',
         padding: '0 1rem',
         display: 'flex',
         alignItems: 'center',
@@ -367,7 +369,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {showNotifications && (
             <div
-              className="erp-card"
+              className="erp-card glass-popover"
               style={{
                 position: 'fixed',
                 top: 'calc(var(--header-height, 54px) + 6px)',
@@ -376,8 +378,7 @@ export const Header: React.FC<HeaderProps> = ({
                 maxWidth: 'calc(100vw - 24px)',
                 zIndex: 9999,
                 padding: 0,
-                boxShadow: 'var(--shadow-lg)',
-                borderRadius: '12px',
+                borderRadius: '14px',
                 overflow: 'hidden',
               }}
             >
@@ -591,7 +592,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {showUserMenu && (
             <div
-              className="erp-card"
+              className="erp-card glass-popover"
               style={{
                 position: 'fixed',
                 top: 'calc(var(--header-height, 54px) + 6px)',
@@ -600,8 +601,7 @@ export const Header: React.FC<HeaderProps> = ({
                 maxWidth: 'calc(100vw - 24px)',
                 zIndex: 9999,
                 padding: '0.65rem',
-                boxShadow: 'var(--shadow-lg)',
-                borderRadius: '12px',
+                borderRadius: '14px',
               }}
             >
               <div style={{ padding: '0.25rem 0.4rem 0.65rem', borderBottom: '1px solid var(--border-color)', marginBottom: '0.45rem' }}>

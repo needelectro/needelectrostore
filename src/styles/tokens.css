@@ -1,33 +1,36 @@
-/* NEED ELECTRO ERP - Design Tokens & Theme Variables */
+/* NEED ELECTRO ERP — Premium Light Glassmorphism Design Tokens */
 :root {
-  /* Brand Colors aligned with Customer Storefront */
-  --brand-primary: #0084d6; /* Trust Computer MB & Need Electro Signature Blue */
-  --brand-primary-hover: #0073bc;
-  --brand-navy: #081621; /* Rich Midnight Navy from Customer Header & Footer */
-  --brand-accent: #f59e0b;
-  --brand-electric: #0084d6;
-  --brand-success: #10b981;
-  --brand-warning: #f59e0b;
-  --brand-danger: #ef4444;
-  --brand-info: #06b6d4;
+  /* Official NEED ELECTRO Brand Colors */
+  --brand-primary: #008CFF;
+  --brand-primary-hover: #0072D6;
+  --brand-navy: #002B5B;
+  --brand-white: #FFFFFF;
+  --brand-light-grey: #F4F6F8;
+  --brand-accent: #F59E0B;
+  --brand-electric: #008CFF;
+  --brand-success: #10B981;
+  --brand-warning: #F59E0B;
+  --brand-danger: #EF4444;
+  --brand-info: #0EA5E9;
 
   /* Typography */
   --font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-bangla: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
 
-  /* Transitions & Shadows */
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 350ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* Transitions */
+  --transition-fast: 140ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.16, 1, 0.3, 1);
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  /* Consistent Radii */
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 15px;
   --radius-xl: 20px;
   --radius-full: 9999px;
 
-  /* Spacing */
+  /* Layout Dimensions */
   --sidebar-width: 238px;
   --sidebar-collapsed-width: 64px;
   --header-height: 54px;
@@ -35,81 +38,150 @@
   --mobile-bottom-nav-height: 60px;
   --touch-target-min: 44px;
 
-  /* Safe Area Insets for iOS & notched screens */
+  /* Safe Area Insets */
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
 }
 
-/* Light Theme (Official NEED ELECTRO Corporate Light Palette) */
-:root, [data-theme='light'] {
+/* ==========================================================================
+   LIGHT GLASSMORPHISM THEME (Default Official NEED ELECTRO ERP Theme)
+   ========================================================================== */
+:root,
+[data-theme='light'] {
   color-scheme: light;
   --brand-primary: #008CFF;
-  --brand-primary-hover: #0070cc;
+  --brand-primary-hover: #0072D6;
   --brand-navy: #002B5B;
   --brand-soft-blue: #EFF7FF;
 
+  /* Subtle Luminous Ambient Background */
   --bg-app: #F4F6F8;
-  --bg-secondary: #EEF2F6;
-  --bg-card: #FFFFFF;
-  --bg-card-hover: #F8FAFC;
-  --bg-card-muted: #F4F6F8;
-  --bg-sidebar: #FFFFFF;
-  --bg-header: rgba(255, 255, 255, 0.96);
-  --bg-modal: #FFFFFF;
-  --bg-input: #F4F6F8;
+  --bg-ambient-canvas:
+    radial-gradient(circle at 12% 8%, rgba(0, 140, 255, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 88% 16%, rgba(0, 43, 91, 0.05) 0%, transparent 38%),
+    radial-gradient(circle at 52% 92%, rgba(0, 140, 255, 0.055) 0%, transparent 45%),
+    linear-gradient(180deg, #F8FAFC 0%, #F4F6F8 55%, #EEF3F8 100%);
+
+  /* Translucent Glass Surfaces */
+  --bg-secondary: #EEF2F7;
+  --bg-card: rgba(255, 255, 255, 0.78);
+  --bg-card-hover: rgba(255, 255, 255, 0.91);
+  --bg-card-muted: rgba(244, 247, 251, 0.76);
+  --bg-sidebar: rgba(255, 255, 255, 0.76);
+  --bg-header: rgba(255, 255, 255, 0.76);
+  --bg-modal: rgba(255, 255, 255, 0.93);
+  --bg-input: rgba(255, 255, 255, 0.80);
   --bg-input-focus: #FFFFFF;
-  --bg-active: rgba(0, 140, 255, 0.10);
-  --bg-hover: rgba(0, 43, 91, 0.04);
+  --bg-active: rgba(0, 140, 255, 0.11);
+  --bg-hover: rgba(0, 140, 255, 0.055);
 
-  --border-color: #E2E8F0;
+  /* Fine Glass Borders */
+  --border-color: rgba(0, 43, 91, 0.09);
   --border-focus: #008CFF;
-  --border-subtle: #EEF2F6;
+  --border-subtle: rgba(0, 43, 91, 0.06);
+  --glass-border-highlight: rgba(255, 255, 255, 0.9);
 
+  /* Crisp Accessible Typography */
   --text-primary: #002B5B;
-  --text-secondary: #475569;
+  --text-secondary: #334155;
   --text-muted: #64748B;
   --text-inverse: #FFFFFF;
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 43, 91, 0.04);
-  --shadow-md: 0 4px 12px -2px rgba(0, 43, 91, 0.07), 0 2px 4px -1px rgba(0, 43, 91, 0.03);
-  --shadow-lg: 0 12px 28px -4px rgba(0, 43, 91, 0.11), 0 4px 10px -2px rgba(0, 43, 91, 0.05);
-  --shadow-glow: 0 0 20px rgba(0, 140, 255, 0.16);
+  /* Soft Ambient Shadows */
+  --shadow-sm: 0 2px 10px rgba(0, 43, 91, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-md: 0 8px 26px rgba(0, 43, 91, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-lg: 0 18px 44px -6px rgba(0, 43, 91, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-glow: 0 6px 20px rgba(0, 140, 255, 0.22);
 
-  --glass-bg: rgba(255, 255, 255, 0.9);
-  --glass-border: rgba(226, 232, 240, 0.85);
+  /* Glass Design Tokens */
+  --glass-surface: rgba(255, 255, 255, 0.76);
+  --glass-surface-hover: rgba(255, 255, 255, 0.90);
+  --glass-surface-subtle: rgba(255, 255, 255, 0.62);
+  --glass-surface-solid: rgba(255, 255, 255, 0.94);
+  --glass-sidebar: rgba(255, 255, 255, 0.78);
+  --glass-header: rgba(255, 255, 255, 0.78);
+  --glass-bg: rgba(255, 255, 255, 0.76);
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-border-outer: rgba(0, 43, 91, 0.085);
+  --glass-border-focus: rgba(0, 140, 255, 0.45);
+  --glass-shadow: 0 8px 28px rgba(0, 43, 91, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --glass-shadow-lg: 0 18px 44px -8px rgba(0, 43, 91, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --glass-blur: blur(14px);
+  --glass-blur-nav: blur(16px);
+  --glass-blur-heavy: blur(20px);
+  --glass-overlay: rgba(0, 28, 62, 0.34);
 }
 
-/* Dark Theme (Optional Admin / Override) */
+/* ==========================================================================
+   DARK GLASSMORPHISM THEME (Preserved Optional Mode)
+   ========================================================================== */
 [data-theme='dark'] {
   color-scheme: dark;
+  --brand-primary: #008CFF;
+  --brand-primary-hover: #1E9BFF;
+  --brand-navy: #E2E8F0;
+  --brand-soft-blue: rgba(0, 140, 255, 0.14);
+
   --bg-app: #081621;
-  --bg-card: #0d1e2e;
-  --bg-card-hover: #122438;
-  --bg-card-muted: #0a1724;
-  --bg-sidebar: #081621;
-  --bg-header: rgba(8, 22, 33, 0.95);
-  --bg-modal: #0d1e2e;
-  --bg-input: #0f2234;
-  --bg-input-focus: #142a40;
-  --bg-active: rgba(0, 140, 255, 0.18);
-  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-ambient-canvas:
+    radial-gradient(circle at 14% 10%, rgba(0, 140, 255, 0.14) 0%, transparent 40%),
+    radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.08) 0%, transparent 38%),
+    linear-gradient(180deg, #07131E 0%, #091826 100%);
+
+  --bg-secondary: #0B1D2C;
+  --bg-card: rgba(13, 30, 46, 0.78);
+  --bg-card-hover: rgba(18, 39, 59, 0.88);
+  --bg-card-muted: rgba(10, 23, 36, 0.72);
+  --bg-sidebar: rgba(8, 22, 33, 0.84);
+  --bg-header: rgba(8, 22, 33, 0.82);
+  --bg-modal: rgba(13, 30, 46, 0.95);
+  --bg-input: rgba(15, 34, 52, 0.82);
+  --bg-input-focus: rgba(20, 42, 64, 0.96);
+  --bg-active: rgba(0, 140, 255, 0.20);
+  --bg-hover: rgba(255, 255, 255, 0.055);
 
   --border-color: rgba(255, 255, 255, 0.10);
   --border-focus: #008CFF;
   --border-subtle: rgba(255, 255, 255, 0.06);
+  --glass-border-highlight: rgba(255, 255, 255, 0.12);
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
   --text-inverse: #081621;
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 12px -1px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 12px 30px -4px rgba(0, 0, 0, 0.7), 0 4px 10px -3px rgba(0, 0, 0, 0.6);
-  --shadow-glow: 0 0 20px rgba(0, 140, 255, 0.2);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-glow: 0 6px 22px rgba(0, 140, 255, 0.30);
 
-  --glass-bg: rgba(13, 30, 46, 0.85);
-  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-surface: rgba(13, 30, 46, 0.76);
+  --glass-surface-hover: rgba(18, 39, 59, 0.88);
+  --glass-surface-subtle: rgba(10, 23, 36, 0.62);
+  --glass-surface-solid: rgba(13, 30, 46, 0.95);
+  --glass-sidebar: rgba(8, 22, 33, 0.84);
+  --glass-header: rgba(8, 22, 33, 0.82);
+  --glass-bg: rgba(13, 30, 46, 0.76);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border-outer: rgba(255, 255, 255, 0.10);
+  --glass-border-focus: rgba(0, 140, 255, 0.55);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(14px);
+  --glass-blur-nav: blur(16px);
+  --glass-blur-heavy: blur(20px);
+  --glass-overlay: rgba(2, 8, 18, 0.62);
+}
+
+/* Mobile Performance Tuning: lighter blur radius for smooth 60fps scrolling */
+@media (max-width: 768px) {
+  :root,
+  [data-theme='light'],
+  [data-theme='dark'] {
+    --glass-blur: blur(8px);
+    --glass-blur-nav: blur(10px);
+    --glass-blur-heavy: blur(12px);
+  }
 }

@@ -308,16 +308,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="modal-content modal-content-lg"
+        className="modal-content modal-content-lg glass-popover"
         onClick={(e) => e.stopPropagation()}
         style={{
-          borderRadius: '16px',
+          borderRadius: '18px',
           overflow: 'hidden',
           maxHeight: 'calc(90dvh - env(safe-area-inset-bottom, 0px))',
           width: '100%',
           maxWidth: '720px',
-          border: '1px solid var(--border-color)',
-          boxShadow: 'var(--shadow-lg)',
         }}
       >
         {/* Search Input Bar */}

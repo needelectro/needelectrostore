@@ -747,7 +747,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       { id: 'purchases', label: 'Purchase Inflow', icon: Truck, allowed: hasPermission('purchases') },
       { id: 'emi', label: 'Collect EMI', icon: CalendarClock, allowed: hasPermission('emi') },
       { id: 'expenses', label: 'Add Expense', icon: Receipt, allowed: hasPermission('expenses') },
-      { id: 'service', label: 'Create Service Request', icon: Wrench, allowed: hasPermission('service') },
+      { id: 'service', label: 'New Service', icon: Wrench, allowed: hasPermission('service') },
     ].filter((a) => a.allowed);
   }, [hasPermission]);
 
@@ -942,22 +942,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
                   key={act.id}
                   type="button"
                   onClick={() => onNavigate(act.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.55rem 0.7rem',
-                    borderRadius: '9px',
-                    border: act.primary ? '1px solid #008CFF' : '1px solid var(--border-color)',
-                    background: act.primary ? '#008CFF' : 'var(--bg-card-muted)',
-                    color: act.primary ? '#ffffff' : 'var(--text-primary)',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    minHeight: '40px',
-                    transition: 'border-color 140ms ease, background 140ms ease',
-                  }}
+                  className={`ne-glass-action-btn ${act.primary ? 'is-primary' : ''}`}
                 >
                   <Icon size={15} color={act.primary ? '#ffffff' : '#008CFF'} style={{ flexShrink: 0 }} />
                   <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

@@ -48,7 +48,7 @@ body, #root {
   background: var(--text-secondary);
 }
 
-/* App Shell Layout */
+/* App Shell Layout — Subtle Ambient Light Glassmorphism Canvas */
 .app-container {
   display: flex;
   height: 100vh;
@@ -57,6 +57,7 @@ body, #root {
   max-width: 100%;
   overflow: hidden;
   position: relative;
+  background: var(--bg-ambient-canvas);
 }
 
 .main-viewport {
@@ -69,14 +70,14 @@ body, #root {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background-color: var(--bg-app);
+  background: transparent;
   transition: all var(--transition-normal);
 }
 
 .content-scrollable {
   flex: 1;
   overflow-y: auto;
-  padding: 1.5rem;
+  padding: 1.15rem 1.35rem;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -84,29 +85,31 @@ body, #root {
 
 /* When POS module is active, let it fill the viewport without padding clipping */
 .content-scrollable.pos-active {
-  padding: 1rem 1.5rem;
+  padding: 0.85rem 1.15rem;
   overflow: hidden; /* POS handles its own scrolling internally */
 }
 
 @media (max-width: 768px) {
   .content-scrollable {
-    padding: 1rem;
+    padding: 0.85rem;
     padding-bottom: 5rem; /* space for mobile bottom bar */
   }
 }
 
-/* Cards & Containers */
+/* Frosted Glass Cards & Containers (Applied Consistently Across All ERP Modules) */
 .erp-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-outer);
   border-radius: var(--radius-lg);
-  padding: 1.25rem;
-  box-shadow: var(--shadow-sm);
-  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  padding: 1.15rem;
+  box-shadow: var(--glass-shadow);
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
 }
 
 .erp-card:hover {
-  border-color: var(--border-focus);
+  border-color: var(--glass-border-focus);
 }
 
 .erp-card-interactive {
@@ -114,7 +117,8 @@ body, #root {
 }
 
 .erp-card-interactive:hover {
-  transform: translateY(-2px);
+  background: var(--glass-surface-hover);
+  transform: translateY(-1px);
   box-shadow: var(--shadow-md);
 }
 
@@ -167,23 +171,26 @@ body, #root {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--brand-primary), var(--brand-primary-hover));
+  background: linear-gradient(135deg, #008CFF 0%, #0072D6 100%);
   color: #ffffff;
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 3px 12px rgba(0, 140, 255, 0.28);
 }
 .btn-primary:hover {
-  background: var(--brand-primary-hover);
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.5);
+  background: linear-gradient(135deg, #007CE6 0%, #0065C2 100%);
+  box-shadow: 0 6px 18px rgba(0, 140, 255, 0.38);
 }
 
 .btn-secondary {
-  background: var(--bg-card-muted);
+  background: var(--glass-surface);
   color: var(--text-primary);
   border-color: var(--border-color);
+  box-shadow: var(--shadow-sm);
 }
 .btn-secondary:hover {
-  background: var(--bg-hover);
-  border-color: var(--text-muted);
+  background: var(--glass-surface-hover);
+  border-color: var(--glass-border-focus);
+  color: var(--brand-primary);
 }
 
 .btn-success {
@@ -477,37 +484,38 @@ select:-webkit-autofill:focus {
   color: var(--text-muted);
 }
 
-/* Tables */
+/* Tables (Frosted Glass Frame, Fast Non-Blurred Rows for Crisp Readability) */
 .table-container {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
+  border: 1px solid var(--glass-border-outer);
+  background: var(--glass-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .erp-table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 }
 
 .erp-table th {
   background: var(--bg-card-muted);
   color: var(--text-secondary);
-  font-weight: 600;
-  font-size: 0.75rem;
+  font-weight: 700;
+  font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 0.85rem 1rem;
+  padding: 0.75rem 0.95rem;
   border-bottom: 1px solid var(--border-color);
 }
 
 .erp-table td {
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--border-color);
+  padding: 0.75rem 0.95rem;
+  border-bottom: 1px solid var(--border-subtle);
   color: var(--text-primary);
   vertical-align: middle;
 }
@@ -520,31 +528,34 @@ select:-webkit-autofill:focus {
   background: var(--bg-hover);
 }
 
-/* Modals & Dialogs */
+/* Modals & Dialogs (Frosted Glass Veil + High-Contrast Glass Sheet) */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(6px);
+  background: var(--glass-overlay);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 1rem;
-  animation: fadeIn 0.2s ease-out;
+  animation: fadeIn 0.16s ease-out;
 }
 
 .modal-content {
   background: var(--bg-modal);
-  border: 1px solid var(--border-color);
+  backdrop-filter: var(--glass-blur-heavy);
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+  border: 1px solid var(--glass-border-outer);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--glass-shadow-lg);
   max-width: 650px;
   width: 100%;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
 }
 
@@ -625,20 +636,24 @@ select:-webkit-autofill:focus {
 }
 
 .kpi-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-outer);
   border-radius: var(--radius-lg);
-  padding: 1.25rem;
+  padding: 1.15rem;
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  box-shadow: var(--glass-shadow);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 }
 
 .kpi-card:hover {
-  transform: translateY(-2px);
+  background: var(--glass-surface-hover);
+  border-color: var(--glass-border-focus);
+  transform: translateY(-1px);
   box-shadow: var(--shadow-md);
 }
 
@@ -798,7 +813,7 @@ img, video, canvas, svg {
     min-width: 0;
   }
 
-  /* Slide-over Mobile Drawer Sidebar */
+  /* Slide-over Mobile Glass Drawer Sidebar */
   .sidebar {
     position: fixed !important;
     top: 0 !important;
@@ -811,9 +826,11 @@ img, video, canvas, svg {
     max-width: 340px !important;
     z-index: 9999 !important;
     transform: translateX(-100%) !important;
-    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    box-shadow: 0 0 50px rgba(0, 0, 0, 0.75) !important;
-    background: var(--bg-sidebar) !important;
+    transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    box-shadow: var(--glass-shadow-lg) !important;
+    background: var(--glass-surface-solid) !important;
+    backdrop-filter: var(--glass-blur-nav) !important;
+    -webkit-backdrop-filter: var(--glass-blur-nav) !important;
   }
 
   .sidebar.sidebar-open {
@@ -1095,22 +1112,22 @@ body.erp-active [data-customer-bottom-nav="true"] {
     right: 0;
     height: calc(58px + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: rgba(11, 17, 33, 0.96);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-top: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(0, 43, 91, 0.09);
     z-index: 80;
     align-items: center;
     justify-content: space-around;
     padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
     padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 -6px 24px rgba(0, 43, 91, 0.08);
   }
 
-  [data-theme='light'] .mobile-bottom-nav {
-    background: rgba(255, 255, 255, 0.96);
-    border-top-color: #e2e8f0;
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+  [data-theme='dark'] .mobile-bottom-nav {
+    background: rgba(8, 22, 33, 0.90);
+    border-top-color: rgba(255, 255, 255, 0.10);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
   }
 
   .mobile-bottom-nav-item {
@@ -2024,6 +2041,10 @@ html, body {
     min-width: 20px !important;
   }
 
+  .mobile-compact-pos .pos-add-text {
+    display: none !important;
+  }
+
   .mobile-compact-pos .pos-card-add-btn svg {
     width: 11px !important;
     height: 11px !important;
@@ -2242,22 +2263,24 @@ html, body {
   gap: 0.35rem;
 }
 
-/* Redesigned Minimal Information-First ERP Dashboard */
+/* Redesigned Light Glassmorphism ERP Dashboard & POS Surface Refinements */
 .ne-dash-root {
   width: 100%;
   max-width: 1460px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.95rem;
   padding-bottom: 2rem;
 }
 
 .ne-dash-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-outer);
+  border-radius: 14px;
+  box-shadow: var(--glass-shadow);
 }
 
 .ne-dash-kpi-grid {
@@ -2267,29 +2290,124 @@ html, body {
 }
 
 .ne-dash-kpi-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-outer);
+  border-radius: 14px;
   padding: 0.85rem 1rem;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--glass-shadow);
   cursor: pointer;
   text-align: left;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 0.45rem;
-  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease, background 140ms ease;
   width: 100%;
 }
 
 .ne-dash-kpi-card:hover {
-  border-color: #008CFF;
-  box-shadow: var(--shadow-md);
+  background: var(--glass-surface-hover);
+  border-color: rgba(0, 140, 255, 0.42);
+  box-shadow: var(--shadow-md), 0 0 0 1px rgba(0, 140, 255, 0.08);
   transform: translateY(-1px);
 }
 
 .ne-dash-kpi-card.is-alert {
-  border-color: rgba(239, 68, 68, 0.38);
+  border-color: rgba(239, 68, 68, 0.35);
+  background: linear-gradient(180deg, rgba(254, 242, 242, 0.78) 0%, var(--glass-surface) 100%);
+}
+
+[data-theme='dark'] .ne-dash-kpi-card.is-alert {
+  background: linear-gradient(180deg, rgba(127, 29, 29, 0.25) 0%, var(--glass-surface) 100%);
+}
+
+.ne-glass-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border-outer);
+  background: var(--glass-surface-subtle);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  min-height: 40px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.ne-glass-action-btn:hover {
+  background: var(--glass-surface-hover);
+  border-color: rgba(0, 140, 255, 0.42);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.ne-glass-action-btn.is-primary {
+  background: linear-gradient(135deg, #008CFF 0%, #0072D6 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(0, 140, 255, 0.28);
+}
+
+.ne-glass-action-btn.is-primary:hover {
+  filter: brightness(1.04);
+  box-shadow: 0 6px 18px rgba(0, 140, 255, 0.36);
+}
+
+/* POS High-Speed Glass Surfaces (Frosted Panels + Lightweight Fast Cards) */
+.pos-top-bar {
+  background: var(--glass-surface) !important;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-outer) !important;
+  box-shadow: var(--glass-shadow) !important;
+}
+
+.pos-catalog-panel {
+  background: var(--glass-surface) !important;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-outer) !important;
+  box-shadow: var(--glass-shadow) !important;
+}
+
+.pos-billing-panel {
+  background: var(--glass-surface-solid) !important;
+  backdrop-filter: var(--glass-blur-nav);
+  -webkit-backdrop-filter: var(--glass-blur-nav);
+  border: 1px solid rgba(0, 140, 255, 0.16) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+/* Keep individual POS product cards blur-free so scrolling 200+ SKUs stays 60fps */
+.pos-product-card {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(0, 43, 91, 0.08) !important;
+  box-shadow: 0 2px 8px rgba(0, 43, 91, 0.04) !important;
+}
+
+.pos-product-card:hover {
+  background: #FFFFFF !important;
+  border-color: rgba(0, 140, 255, 0.45) !important;
+  box-shadow: 0 6px 18px rgba(0, 140, 255, 0.10) !important;
+}
+
+[data-theme='dark'] .pos-product-card {
+  background: rgba(15, 34, 52, 0.86) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+[data-theme='dark'] .pos-product-card:hover {
+  background: rgba(20, 44, 68, 0.96) !important;
+  border-color: rgba(0, 140, 255, 0.5) !important;
 }
 
 .ne-dash-quick-grid {
