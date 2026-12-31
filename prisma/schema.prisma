@@ -495,6 +495,26 @@ model Sale {
   changeAmount    Decimal  @default(0) @map("change_amount") @db.Decimal(12, 2)
   metadata        Json?
 
+  // Sales Edit, Correction, Soft-Delete, Cancellation & Optimistic Concurrency Fields
+  version               Int       @default(1)
+  isEdited              Boolean   @default(false) @map("is_edited")
+  editedAt              DateTime? @map("edited_at")
+  lastModifiedBy        String?   @map("last_modified_by")
+  lastModifiedById      String?   @map("last_modified_by_id")
+  originalGrandTotal    Decimal?  @map("original_grand_total") @db.Decimal(12, 2)
+  excessPaidAmount      Decimal   @default(0) @map("excess_paid_amount") @db.Decimal(12, 2)
+  refundedAmount        Decimal   @default(0) @map("refunded_amount") @db.Decimal(12, 2)
+  customerCreditAmount  Decimal   @default(0) @map("customer_credit_amount") @db.Decimal(12, 2)
+  isDeleted             Boolean   @default(false) @map("is_deleted")
+  deletedAt             DateTime? @map("deleted_at")
+  deletedBy             String?   @map("deleted_by")
+  deletionReason        String?   @map("deletion_reason")
+  stockRestoredOnDelete Boolean   @default(false) @map("stock_restored_on_delete")
+  cancelledAt           DateTime? @map("cancelled_at")
+  cancelledBy           String?   @map("cancelled_by")
+  cancellationReason    String?   @map("cancellation_reason")
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at")
+
   branch     Branch      @relation(fields: [branchId], references: [id])
   customer   Customer    @relation(fields: [customerId], references: [id])
   items      SaleItem[]
@@ -506,7 +526,32 @@ model Sale {
   @@index([branchId])
   @@index([date])
   @@index([status])
+  @@index([isDeleted])
   @@map("sales")
+}
+
+model SaleActivityLog {
+  id                 String   @id
+  saleId             String   @map("sale_id")
+  invoiceNumber      String   @map("invoice_number")
+  action             String   // SALE_EDITED, SALE_CANCELLED, SALE_SOFT_DELETED, SALE_RESTORED, SALE_PERMANENTLY_DELETED, SALE_REFUND_RECORDED, SALE_CREDIT_RECORDED, SALE_PAYMENT_RECORDED
+  previousValues     Json?    @map("previous_values")
+  updatedValues      Json?    @map("updated_values")
+  previousTotal      Decimal? @map("previous_total") @db.Decimal(12, 2)
+  revisedTotal       Decimal? @map("revised_total") @db.Decimal(12, 2)
+  stockAdjustments   Json?    @map("stock_adjustments")
+  paymentAdjustments Json?    @map("payment_adjustments")
+  reason             String?  @db.Text
+  performedById      String   @map("performed_by_id")
+  performedByName    String   @map("performed_by_name")
+  performedByRole    String?  @map("performed_by_role")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@index([saleId])
+  @@index([invoiceNumber])
+  @@index([action])
+  @@index([createdAt])
+  @@map("sale_activity_logs")
 }
 
 model SaleItem {

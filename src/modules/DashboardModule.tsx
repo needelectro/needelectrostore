@@ -164,9 +164,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const canReports = hasPermission('reports');
   const canViewProfit = hasPermission('dashboard.view_profit') || canAccounting || canReports;
 
-  // Exclude cancelled/void sales from revenue metrics
+  // Exclude cancelled/void/deleted sales from revenue metrics
   const validSales = useMemo(
-    () => sales.filter((s) => s.status !== 'VOID' && s.status !== 'CANCELLED' && s.status !== 'REFUNDED'),
+    () => sales.filter((s) => !s.isDeleted && s.status !== 'VOID' && s.status !== 'CANCELLED' && s.status !== 'DELETED' && s.status !== 'REFUNDED'),
     [sales]
   );
 

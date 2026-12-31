@@ -187,7 +187,7 @@ export const api = {
         body: JSON.stringify({ saleData, emiPlanConfig, paymentAccountId })
       }),
     updateSale: (id: string, updates: any) =>
-      request<{ success: boolean; data: any; message?: string }>(`/api/sales/${id}`, {
+      request<{ success: boolean; data: any; message?: string; stockAdjustments?: any[]; paymentAdjustments?: any }>(`/api/sales/${id}`, {
         method: 'PUT',
         body: JSON.stringify(updates)
       }),
@@ -196,10 +196,28 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(paymentData)
       }),
-    deleteSale: (id: string) =>
-      request<{ success: boolean; message: string }>(`/api/sales/${id}`, {
-        method: 'DELETE'
-      })
+    cancelSale: (id: string, payload: { reason: string; expectedVersion?: number }) =>
+      request<{ success: boolean; message: string; data: any }>(`/api/sales/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }),
+    deleteSale: (id: string, payload?: { mode?: 'SOFT' | 'PERMANENT'; reason?: string; restoreStock?: boolean; confirmationPhrase?: string; expectedVersion?: number }) =>
+      request<{ success: boolean; message: string; mode?: string }>(`/api/sales/${id}`, {
+        method: 'DELETE',
+        body: JSON.stringify(payload || { mode: 'SOFT', reason: 'Deleted by administrator', restoreStock: true })
+      }),
+    restoreSale: (id: string, payload?: { reason?: string }) =>
+      request<{ success: boolean; message: string; data: any }>(`/api/sales/${id}/restore`, {
+        method: 'POST',
+        body: JSON.stringify(payload || { reason: 'Restored by administrator' })
+      }),
+    refundOrCredit: (id: string, payload: { actionType: 'REFUND' | 'CUSTOMER_CREDIT'; amount: number; paymentMethod?: string; accountId?: string; reference?: string; reason: string }) =>
+      request<{ success: boolean; message: string; data: any }>(`/api/sales/${id}/refund`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }),
+    getHistory: (id: string) =>
+      request<{ success: boolean; data: any }>(`/api/sales/${id}/history`)
   },
 
   // 3.1 Sales Quotations Management

@@ -511,9 +511,10 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({ onNavigate }
     }
   };
 
-  // Calculations
+  // Calculations — exclude CANCELLED, VOID, and DELETED sales from active revenue & COGS
+  const activeSales = sales.filter(s => !s.isDeleted && s.status !== 'CANCELLED' && s.status !== 'VOID' && s.status !== 'DELETED');
   // Total Gross Sales Revenue
-  const totalSalesRevenue = sales.reduce((sum, s) => sum + s.grandTotal, 0);
+  const totalSalesRevenue = activeSales.reduce((sum, s) => sum + s.grandTotal, 0);
 
   // Completed Services Revenue
   const totalServiceRevenue = services
@@ -523,7 +524,7 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({ onNavigate }
   const totalBusinessRevenue = totalSalesRevenue + totalServiceRevenue;
 
   // True Direct Cost of Goods Sold (COGS)
-  const totalCOGS = sales.reduce((sum, s) => {
+  const totalCOGS = activeSales.reduce((sum, s) => {
     return sum + s.items.reduce((iSum, item) => {
       const prod = products.find(p => p.id === item.productId);
       const unitCost = prod?.costPrice || (item.unitPrice * 0.78);
@@ -531,8 +532,8 @@ export const AccountingModule: React.FC<AccountingModuleProps> = ({ onNavigate }
     }, 0);
   }, 0);
 
-  // Collections received (Sales paid + EMI collected)
-  const salesPaidTotal = sales.reduce((sum, s) => sum + s.paidAmount, 0);
+  // Collections received (Sales paid net of refunds + EMI collected)
+  const salesPaidTotal = activeSales.reduce((sum, s) => sum + Math.max(0, s.paidAmount - (s.refundedAmount || 0)), 0);
   const emiPaidTotal = emiPayments.reduce((sum, p) => sum + p.amount + (p.penaltyPaid || 0), 0);
   const totalCashCollected = salesPaidTotal + emiPaidTotal;
 

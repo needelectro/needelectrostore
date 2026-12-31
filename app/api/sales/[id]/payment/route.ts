@@ -15,7 +15,10 @@ export async function POST(
 
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
   const isAdmin = user.role === 'ADMIN';
-  const hasAccess = hasPermission(user, 'sales', 'create') || hasPermission(user, 'customers', 'edit');
+  const hasAccess =
+    hasPermission(user, 'sales', 'manage_payments') ||
+    hasPermission(user, 'sales', 'create') ||
+    hasPermission(user, 'customers', 'edit');
 
   if (!isSuperAdmin && !isAdmin && !hasAccess) {
     return NextResponse.json({ success: false, error: 'Access denied. Insufficient permissions to record payments.' }, { status: 403 });
@@ -43,8 +46,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invoice record not found' }, { status: 404 });
     }
 
-    if (sale.status === 'CANCELLED' || sale.status === 'VOID') {
-      return NextResponse.json({ success: false, error: 'Cannot record payment on a cancelled invoice.' }, { status: 400 });
+    if (sale.status === 'CANCELLED' || sale.status === 'VOID' || sale.isDeleted) {
+      return NextResponse.json({ success: false, error: 'Cannot record payment on a cancelled or deleted invoice.' }, { status: 400 });
     }
 
     const currentDue = Number(sale.dueAmount);
@@ -154,7 +157,30 @@ export async function POST(
         relatedTransactionId: sale.id,
       });
 
-      // 7. Audit Log
+      // 7. Audit Log + Immutable SaleActivityLog
+      await tx.saleActivityLog.create({
+        data: {
+          id: 'salog-pay-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          saleId: sale.id,
+          invoiceNumber: sale.invoiceNumber,
+          action: 'SALE_PAYMENT_RECORDED',
+          previousValues: { paidAmount: oldPaid, dueAmount: currentDue, status: sale.status },
+          updatedValues: { paidAmount: newPaid, dueAmount: newDue, status: newStatus },
+          previousTotal: sale.grandTotal,
+          revisedTotal: sale.grandTotal,
+          paymentAdjustments: {
+            amount: numericAmount,
+            method: methodLabel,
+            receiptNumber,
+            remainingDue: newDue,
+          },
+          reason: notes || `Payment collected (${methodLabel})`,
+          performedById: user.id,
+          performedByName: user.name,
+          performedByRole: user.role,
+        },
+      });
+
       await tx.auditLog.create({
         data: {
           id: 'audit-' + Date.now(),

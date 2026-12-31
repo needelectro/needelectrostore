@@ -6,12 +6,19 @@ import {
   RotateCcw, Calendar, Check, X, ArrowUpRight,
   Edit2, Trash2, Save, ShieldCheck, RefreshCw, Database, AlertCircle,
   CreditCard, Copy, Share2, Filter, ChevronDown, CheckCircle2,
-  Clock, DollarSign, User, Phone, MapPin, Tag, ShoppingCart, Truck
+  Clock, DollarSign, User, Phone, MapPin, Tag, ShoppingCart, Truck,
+  Ban, History, Download
 } from 'lucide-react';
 
 import { getInvoiceItemSpecs, formatWarrantyInfo } from '../services/invoiceSpecsHelper';
 import { WebsiteOrdersManager } from '../components/admin/WebsiteOrdersManager';
 import { QuotationsManager } from '../components/quotations/QuotationsManager';
+import { EditSaleModal } from '../components/sales/EditSaleModal';
+import {
+  DeleteSaleModal,
+  CancelSaleModal,
+  SaleHistoryAndPaymentsModal,
+} from '../components/sales/SaleLifecycleModals';
 
 interface SalesModuleProps {
   onNavigate: (module: string, targetId?: string) => void;
@@ -21,7 +28,7 @@ interface SalesModuleProps {
 export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab }) => {
   const { 
     sales, products, branches, financialAccounts, setActiveInvoiceToPrint, setActiveThermalReceiptToPrint,
-    currentUser, updateSale, deleteSale, recordInvoicePayment, refreshSales, refreshFromDatabase, addToast,
+    currentUser, hasPermission, restoreSale, recordInvoicePayment, refreshSales, refreshFromDatabase, addToast,
     quotations 
   } = useERP();
 
@@ -33,16 +40,16 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
     }
     return '';
   });
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'DUE' | 'PAID' | 'PARTIALLY_PAID' | 'EMI' | 'CANCELLED' | 'RETURNED'>(() => {
+  const [statusFilter, setStatusFilter] = useState<'ACTIVE' | 'EDITED' | 'DUE' | 'PAID' | 'PARTIALLY_PAID' | 'EMI' | 'CANCELLED' | 'DELETED' | 'RETURNED'>(() => {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search);
       const s = (p.get('status') || '').toUpperCase();
-      if (['DUE', 'PAID', 'PARTIALLY_PAID', 'EMI', 'CANCELLED', 'RETURNED'].includes(s)) {
+      if (['ACTIVE', 'EDITED', 'DUE', 'PAID', 'PARTIALLY_PAID', 'EMI', 'CANCELLED', 'DELETED', 'RETURNED'].includes(s)) {
         return s as any;
       }
       if (s === 'COMPLETED') return 'PAID';
     }
-    return 'ALL';
+    return 'ACTIVE';
   });
   const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY' | 'YESTERDAY' | 'WEEK' | 'MONTH' | 'CUSTOM'>('ALL');
   const [customStartDate, setCustomStartDate] = useState('');
@@ -64,7 +71,7 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
     const currentParams = new URLSearchParams(window.location.search);
     let changed = false;
 
-    if (statusFilter !== 'ALL') {
+    if (statusFilter !== 'ACTIVE') {
       if (currentParams.get('status') !== statusFilter.toLowerCase()) {
         currentParams.set('status', statusFilter.toLowerCase());
         changed = true;
@@ -101,17 +108,23 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
   const [paymentNotes, setPaymentNotes] = useState<string>('');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
-  // Super Admin / Manager Edit Sale Modal State
+  // Sales Edit, Cancel, Delete & History Modal States
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
-  const [editForm, setEditForm] = useState<any>({});
-  const [isSaving, setIsSaving] = useState(false);
+  const [cancellingSale, setCancellingSale] = useState<Sale | null>(null);
+  const [deletingSale, setDeletingSale] = useState<Sale | null>(null);
+  const [historyModalState, setHistoryModalState] = useState<{ sale: Sale; tab: 'ACTIVITY' | 'PAYMENTS' } | null>(null);
 
-  // Permissions
+  // Granular RBAC Permissions (Enforced on both Backend & UI)
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
   const isAdmin = currentUser?.role === 'ADMIN';
-  const canEdit = isSuperAdmin || isAdmin || currentUser?.role === 'MANAGER' || (currentUser as any)?.permissions?.sales?.edit;
-  const canCancel = isSuperAdmin || isAdmin;
-  const canRecordPayment = isSuperAdmin || isAdmin || canEdit || currentUser?.role === 'CASHIER' || currentUser?.role === 'SALES';
+  const canEdit = isSuperAdmin || isAdmin || hasPermission('sales.edit');
+  const canCancel = isSuperAdmin || isAdmin || hasPermission('sales.cancel') || hasPermission('sales.void');
+  const canDelete = isSuperAdmin || isAdmin || hasPermission('sales.delete');
+  const canRestore = isSuperAdmin || isAdmin || hasPermission('sales.restore');
+  const canPermanentDelete = isSuperAdmin || (isAdmin && hasPermission('sales.permanent_delete'));
+  const canViewHistory = isSuperAdmin || isAdmin || hasPermission('sales.view_history') || hasPermission('sales.view');
+  const canManagePayments = isSuperAdmin || isAdmin || hasPermission('sales.manage_payments') || hasPermission('sales.create');
+  const canRecordPayment = canManagePayments;
 
   // Auto-fetch latest database sales on mount
   useEffect(() => {
@@ -201,39 +214,47 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
     }
   };
 
-  // Cancel / Reverse Invoice
-  const handleCancelInvoice = async (sale: Sale) => {
-    const due = Number(sale.dueAmount || 0);
-    const paid = Number(sale.paidAmount || 0);
-    const msg = `⚠️ [INVOICE CANCELLATION & REVERSAL]\n\nAre you sure you want to cancel invoice ${sale.invoiceNumber}?\n\nCustomer: ${sale.customerName}\nGrand Total: ৳${sale.grandTotal.toLocaleString()}\nCash Inflow to Reverse: ৳${paid.toLocaleString()}\nReceivable to Reverse: ৳${due.toLocaleString()}\n\nAll inventory stock will be restored and serial numbers released back to AVAILABLE.`;
-    
-    if (window.confirm(msg)) {
-      await deleteSale(sale.id);
-    }
+  // Restore Soft-Deleted Sale
+  const handleRestoreSale = async (sale: Sale) => {
+    const reason = window.prompt(
+      `Restore soft-deleted invoice ${sale.invoiceNumber} (${sale.customerName})?\n\nEnter restore reason:`,
+      'Restored after verification'
+    );
+    if (reason === null) return;
+    await restoreSale(sale.id, reason.trim() || 'Restored by administrator');
   };
 
   // Filtered sales
   const filteredSales = useMemo(() => {
     return sales.filter(s => {
-      // 1. Status Filter
+      // 1. Status Filter (Soft-deleted sales are strictly hidden from non-DELETED views)
       const due = Number(s.dueAmount) || 0;
       const paid = Number(s.paidAmount) || 0;
-      const total = Number(s.grandTotal) || 0;
-      const isCancelled = s.status === 'CANCELLED' || s.status === 'VOID';
-      const isReturned = s.status === 'RETURNED';
+      const isDeleted = Boolean(s.isDeleted) || s.status === 'DELETED';
+      const isCancelled = !isDeleted && (s.status === 'CANCELLED' || s.status === 'VOID');
+      const isReturned = !isDeleted && s.status === 'RETURNED';
 
-      if (statusFilter === 'DUE') {
-        if (isCancelled || isReturned || due <= 0) return false;
-      } else if (statusFilter === 'PAID') {
-        if (isCancelled || isReturned || due > 0) return false;
-      } else if (statusFilter === 'PARTIALLY_PAID') {
-        if (isCancelled || isReturned || due <= 0 || paid <= 0) return false;
-      } else if (statusFilter === 'EMI') {
-        if (s.saleType !== 'EMI') return false;
-      } else if (statusFilter === 'CANCELLED') {
-        if (!isCancelled) return false;
-      } else if (statusFilter === 'RETURNED') {
-        if (!isReturned) return false;
+      if (statusFilter === 'DELETED') {
+        if (!isDeleted) return false;
+      } else {
+        if (isDeleted) return false;
+        if (statusFilter === 'ACTIVE') {
+          if (isCancelled) return false;
+        } else if (statusFilter === 'EDITED') {
+          if (!s.isEdited || isCancelled) return false;
+        } else if (statusFilter === 'DUE') {
+          if (isCancelled || isReturned || due <= 0) return false;
+        } else if (statusFilter === 'PAID') {
+          if (isCancelled || isReturned || due > 0) return false;
+        } else if (statusFilter === 'PARTIALLY_PAID') {
+          if (isCancelled || isReturned || due <= 0 || paid <= 0) return false;
+        } else if (statusFilter === 'EMI') {
+          if (isCancelled || s.saleType !== 'EMI') return false;
+        } else if (statusFilter === 'CANCELLED') {
+          if (!isCancelled) return false;
+        } else if (statusFilter === 'RETURNED') {
+          if (!isReturned) return false;
+        }
       }
 
       // 2. Branch Filter
@@ -293,24 +314,27 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
     });
   }, [sales, statusFilter, selectedBranchId, selectedPaymentMethod, dateFilter, customStartDate, customEndDate, searchQuery]);
 
-  // Aggregate Metrics
+  // Aggregate Metrics (Strictly exclude CANCELLED, VOID, and DELETED sales from active revenue!)
   const metrics = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const totalInvoices = sales.length;
-    const totalVolume = sales.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0);
-    const totalPaid = sales.reduce((sum, s) => sum + (Number(s.paidAmount) || 0), 0);
-    const totalDue = sales.reduce((sum, s) => sum + (Number(s.dueAmount) || 0), 0);
+    const activeSales = sales.filter(s => !s.isDeleted && s.status !== 'CANCELLED' && s.status !== 'VOID' && s.status !== 'DELETED');
+    const totalInvoices = activeSales.length;
+    const totalVolume = activeSales.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0);
+    const totalPaid = activeSales.reduce((sum, s) => sum + Math.max(0, (Number(s.paidAmount) || 0) - (Number(s.refundedAmount) || 0)), 0);
+    const totalDue = activeSales.reduce((sum, s) => sum + (Number(s.dueAmount) || 0), 0);
 
-    const todayInvoicesList = sales.filter(s => new Date(s.createdAt || s.date) >= today);
+    const todayInvoicesList = activeSales.filter(s => new Date(s.createdAt || s.date) >= today);
     const todaySales = todayInvoicesList.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0);
     const todayCount = todayInvoicesList.length;
 
-    const dueCount = sales.filter(s => (Number(s.dueAmount) || 0) > 0 && s.status !== 'CANCELLED').length;
-    const paidCount = sales.filter(s => (Number(s.dueAmount) || 0) <= 0 && s.status !== 'CANCELLED').length;
-    const emiCount = sales.filter(s => s.saleType === 'EMI').length;
-    const cancelledCount = sales.filter(s => s.status === 'CANCELLED' || s.status === 'VOID').length;
+    const dueCount = activeSales.filter(s => (Number(s.dueAmount) || 0) > 0).length;
+    const paidCount = activeSales.filter(s => (Number(s.dueAmount) || 0) <= 0).length;
+    const emiCount = activeSales.filter(s => s.saleType === 'EMI').length;
+    const editedCount = activeSales.filter(s => Boolean(s.isEdited)).length;
+    const cancelledCount = sales.filter(s => !s.isDeleted && (s.status === 'CANCELLED' || s.status === 'VOID')).length;
+    const deletedCount = sales.filter(s => Boolean(s.isDeleted) || s.status === 'DELETED').length;
 
     return {
       totalInvoices,
@@ -322,7 +346,9 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
       dueCount,
       paidCount,
       emiCount,
+      editedCount,
       cancelledCount,
+      deletedCount,
     };
   }, [sales]);
 
@@ -543,10 +569,17 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
           {/* Quick Status Tabs */}
           <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
-              className={`btn btn-sm ${statusFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setStatusFilter('ALL')}
+              className={`btn btn-sm ${statusFilter === 'ACTIVE' ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setStatusFilter('ACTIVE')}
             >
-              All Invoices ({sales.length})
+              Active ({metrics.totalInvoices})
+            </button>
+
+            <button
+              className={`btn btn-sm ${statusFilter === 'EDITED' ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setStatusFilter('EDITED')}
+            >
+              Edited ({metrics.editedCount})
             </button>
 
             <button
@@ -605,8 +638,17 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
               className={`btn btn-sm ${statusFilter === 'CANCELLED' ? 'btn-danger' : 'btn-secondary'}`}
               onClick={() => setStatusFilter('CANCELLED')}
             >
-              Cancelled
+              Cancelled ({metrics.cancelledCount})
             </button>
+
+            {(canDelete || canRestore || isSuperAdmin || isAdmin) && (
+              <button
+                className={`btn btn-sm ${statusFilter === 'DELETED' ? 'btn-danger' : 'btn-secondary'}`}
+                onClick={() => setStatusFilter('DELETED')}
+              >
+                Deleted ({metrics.deletedCount})
+              </button>
+            )}
           </div>
         </div>
 
@@ -706,13 +748,19 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
                 const due = Number(sale.dueAmount) || 0;
                 const paid = Number(sale.paidAmount) || 0;
                 const total = Number(sale.grandTotal) || 0;
-                const isCancelled = sale.status === 'CANCELLED' || sale.status === 'VOID';
+                const excess = Number(sale.excessPaidAmount) || 0;
+                const isDeleted = Boolean(sale.isDeleted) || sale.status === 'DELETED';
+                const isCancelled = !isDeleted && (sale.status === 'CANCELLED' || sale.status === 'VOID');
+                const isInactive = isDeleted || isCancelled;
 
                 // Determine display badge for status
                 let badgeClass = 'badge-success';
                 let statusLabel: string = sale.status || 'COMPLETED';
 
-                if (isCancelled) {
+                if (isDeleted) {
+                  badgeClass = 'badge-danger';
+                  statusLabel = 'DELETED';
+                } else if (isCancelled) {
                   badgeClass = 'badge-danger';
                   statusLabel = 'CANCELLED';
                 } else if (sale.status === 'RETURNED') {
@@ -733,7 +781,7 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
                 }
 
                 return (
-                  <tr key={sale.id}>
+                  <tr key={sale.id} style={isInactive ? { opacity: 0.78 } : undefined}>
                     <td>
                       <button
                         onClick={() => setViewingSale(sale)}
@@ -755,6 +803,21 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                         {sale.branchName || 'Showroom'}
                       </div>
+                      {sale.isEdited && (
+                        <div style={{ fontSize: '0.68rem', color: '#008CFF', fontWeight: 700, marginTop: '2px' }}>
+                          Edited{sale.lastModifiedBy ? ` by ${sale.lastModifiedBy}` : ''}
+                        </div>
+                      )}
+                      {isDeleted && sale.deletedBy && (
+                        <div style={{ fontSize: '0.68rem', color: '#DC2626', fontWeight: 700, marginTop: '2px' }}>
+                          Deleted by {sale.deletedBy}
+                        </div>
+                      )}
+                      {isCancelled && sale.cancelledBy && (
+                        <div style={{ fontSize: '0.68rem', color: '#B45309', fontWeight: 700, marginTop: '2px' }}>
+                          Cancelled by {sale.cancelledBy}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -823,65 +886,110 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
                       <span className={`badge ${badgeClass}`}>{statusLabel}</span>
                     </td>
 
-                    {/* Action Buttons */}
+                    {/* Action Buttons (Filtered Strictly by Staff RBAC Permissions) */}
                     <td style={{ textAlign: 'center' }}>
-                      <div style={{ display: 'flex', gap: '0.3rem', justifyContent: 'center', alignItems: 'center' }}>
-                        {/* View Invoice */}
+                      <div style={{ display: 'flex', gap: '0.28rem', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
+                        {/* 1. View Sale */}
                         <button
                           className="btn btn-ghost btn-sm"
                           onClick={() => setViewingSale(sale)}
-                          title="View Invoice Details"
-                          style={{ padding: '0.25rem 0.4rem', color: '#008CFF' }}
+                          title="View Sale Details"
+                          style={{ padding: '0.25rem 0.38rem', color: '#008CFF' }}
                         >
-                          <Eye size={15} />
+                          <Eye size={14} />
                         </button>
 
-                        {/* Print A4 */}
+                        {/* 2. Print / Download A4 Invoice */}
                         <button 
                           className="btn btn-secondary btn-sm"
                           onClick={() => setActiveInvoiceToPrint(sale)}
-                          title="Print A4 Tax Invoice"
-                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
+                          title="Print or Download A4 Invoice PDF"
+                          style={{ padding: '0.22rem 0.45rem', fontSize: '0.74rem' }}
                         >
-                          <Printer size={13} /> A4
+                          <Printer size={12} /> A4
                         </button>
 
-                        {/* Record Payment (if due > 0) */}
-                        {due > 0 && !isCancelled && canRecordPayment && (
+                        {/* 3. Collect Due Payment */}
+                        {due > 0 && !isInactive && canRecordPayment && (
                           <button
                             className="btn btn-warning btn-sm"
                             onClick={() => handleOpenPaymentModal(sale)}
                             title="Record Customer Due Payment"
-                            style={{ padding: '0.25rem 0.45rem', fontSize: '0.75rem', fontWeight: 700 }}
+                            style={{ padding: '0.22rem 0.45rem', fontSize: '0.73rem', fontWeight: 700 }}
                           >
-                            <CreditCard size={13} /> Pay
+                            <CreditCard size={12} /> Pay
                           </button>
                         )}
 
-                        {/* Edit Sale (Super Admin / Admin / Manager) */}
-                        {canEdit && !isCancelled && (
+                        {/* 4. View Payment / Refund History */}
+                        {(canManagePayments || canViewHistory) && (
                           <button
                             className="btn btn-ghost btn-sm"
-                            onClick={() => {
-                              setEditingSale(sale);
-                              setEditForm({ ...sale });
-                            }}
-                            title="Master Edit Invoice"
-                            style={{ padding: '0.25rem 0.4rem', color: '#f59e0b' }}
+                            onClick={() => setHistoryModalState({ sale, tab: 'PAYMENTS' })}
+                            title={excess > 0 ? `Payment History (৳${excess.toLocaleString()} excess — Refund/Credit available)` : 'View Payment History'}
+                            style={{ padding: '0.25rem 0.38rem', color: excess > 0 ? '#DC2626' : '#047857' }}
                           >
-                            <Edit2 size={13} />
+                            <DollarSign size={14} />
                           </button>
                         )}
 
-                        {/* Cancel Invoice (Super Admin / Admin only) */}
-                        {canCancel && !isCancelled && (
+                        {/* 5. View Activity History */}
+                        {canViewHistory && (
                           <button
                             className="btn btn-ghost btn-sm"
-                            onClick={() => handleCancelInvoice(sale)}
-                            title="Cancel & Reverse Invoice"
-                            style={{ padding: '0.25rem 0.4rem', color: '#ef4444' }}
+                            onClick={() => setHistoryModalState({ sale, tab: 'ACTIVITY' })}
+                            title="View Sale Activity & Edit History"
+                            style={{ padding: '0.25rem 0.38rem', color: '#002B5B' }}
                           >
-                            <Trash2 size={13} />
+                            <History size={14} />
+                          </button>
+                        )}
+
+                        {/* 6. Edit Sale */}
+                        {canEdit && !isInactive && (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setEditingSale(sale)}
+                            title="Edit Sale (POS Inventory & Ledger Sync)"
+                            style={{ padding: '0.25rem 0.38rem', color: '#D97706' }}
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                        )}
+
+                        {/* 7. Cancel Sale */}
+                        {canCancel && !isInactive && (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setCancellingSale(sale)}
+                            title="Cancel Sale (Reverse Stock & Preserve Payments)"
+                            style={{ padding: '0.25rem 0.38rem', color: '#B45309' }}
+                          >
+                            <Ban size={14} />
+                          </button>
+                        )}
+
+                        {/* 8. Restore Soft-Deleted Sale */}
+                        {canRestore && isDeleted && (
+                          <button
+                            className="btn btn-primary btn-sm"
+                            onClick={() => handleRestoreSale(sale)}
+                            title="Restore Soft-Deleted Sale"
+                            style={{ padding: '0.22rem 0.45rem', fontSize: '0.73rem', fontWeight: 700 }}
+                          >
+                            <RotateCcw size={12} /> Restore
+                          </button>
+                        )}
+
+                        {/* 9. Delete Sale (Soft Delete Default / Restricted Permanent Delete) */}
+                        {(canDelete || canPermanentDelete) && (!isDeleted || canPermanentDelete) && (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setDeletingSale(sale)}
+                            title={isDeleted ? 'Permanent Delete (Restricted)' : 'Delete Sale (Soft / Permanent)'}
+                            style={{ padding: '0.25rem 0.38rem', color: '#DC2626' }}
+                          >
+                            <Trash2 size={14} />
                           </button>
                         )}
                       </div>
@@ -1113,8 +1221,8 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
               alignItems: 'center',
               background: 'var(--bg-surface, rgba(0,0,0,0.05))'
             }}>
-              <div>
-                {Number(viewingSale.dueAmount || 0) > 0 && canRecordPayment && (
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {Number(viewingSale.dueAmount || 0) > 0 && !viewingSale.isDeleted && viewingSale.status !== 'CANCELLED' && canRecordPayment && (
                   <button
                     className="btn btn-warning btn-sm"
                     onClick={() => {
@@ -1122,14 +1230,53 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
                       setViewingSale(null);
                       handleOpenPaymentModal(s);
                     }}
-                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   >
                     <CreditCard size={14} /> Record Due Payment
                   </button>
                 )}
+                {canViewHistory && (
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const s = viewingSale;
+                      setViewingSale(null);
+                      setHistoryModalState({ sale: s, tab: 'ACTIVITY' });
+                    }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <History size={14} /> Activity History
+                  </button>
+                )}
+                {(canManagePayments || canViewHistory) && (
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const s = viewingSale;
+                      setViewingSale(null);
+                      setHistoryModalState({ sale: s, tab: 'PAYMENTS' });
+                    }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <DollarSign size={14} /> Payment History
+                  </button>
+                )}
               </div>
 
-              <div style={{ display: 'flex', gap: '0.6rem' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {canEdit && !viewingSale.isDeleted && viewingSale.status !== 'CANCELLED' && (
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const s = viewingSale;
+                      setViewingSale(null);
+                      setEditingSale(s);
+                    }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 700 }}
+                  >
+                    <Edit2 size={14} /> Edit Sale
+                  </button>
+                )}
                 <button
                   className="btn btn-secondary btn-sm"
                   onClick={() => {
@@ -1150,7 +1297,7 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
                   }}
                   style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#008CFF', borderColor: '#008CFF' }}
                 >
-                  <Printer size={14} /> Official A4 Invoice
+                  <Download size={14} /> Print / Download A4
                 </button>
                 <button className="btn btn-ghost btn-sm" onClick={() => setViewingSale(null)}>
                   Close
@@ -1306,177 +1453,43 @@ export const SalesModule: React.FC<SalesModuleProps> = ({ onNavigate, initialTab
         </div>
       )}
 
-      {/* SUPER ADMIN / MANAGER MASTER EDIT MODAL */}
+      {/* COMPLETE POS-STYLE EDIT SALE MODAL (ATOMIC STOCK, SERIAL & LEDGER SYNC) */}
       {editingSale && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.85)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.5rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-card, #1e293b)',
-            border: '2px solid #f59e0b',
-            borderRadius: '12px',
-            width: '90vw',
-            maxWidth: '680px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
-          }}>
-            <div style={{
-              padding: '1rem 1.5rem',
-              borderBottom: '1px solid var(--border-color)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: 'rgba(245, 158, 11, 0.1)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <ShieldCheck size={20} color="#f59e0b" />
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>
-                  Master Invoice Edit — {editingSale.invoiceNumber}
-                </h3>
-              </div>
-              <button className="btn btn-ghost btn-sm" onClick={() => setEditingSale(null)}>
-                <X size={18} />
-              </button>
-            </div>
+        <EditSaleModal
+          sale={editingSale}
+          onClose={() => setEditingSale(null)}
+          onSaved={() => refreshSales()}
+        />
+      )}
 
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              setIsSaving(true);
-              const res = await updateSale(editingSale.id, editForm);
-              setIsSaving(false);
-              if (res.success) {
-                setEditingSale(null);
-              }
-            }} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-              <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', flex: 1, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem' }}>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Invoice Number</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={editForm.invoiceNumber || ''}
-                    onChange={e => setEditForm({ ...editForm, invoiceNumber: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Sale Date</label>
-                  <input
-                    type="date"
-                    className="form-input"
-                    value={editForm.date ? new Date(editForm.date).toISOString().slice(0, 10) : ''}
-                    onChange={e => setEditForm({ ...editForm, date: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Customer Name</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={editForm.customerName || ''}
-                    onChange={e => setEditForm({ ...editForm, customerName: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Customer Phone</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={editForm.customerPhone || ''}
-                    onChange={e => setEditForm({ ...editForm, customerPhone: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Grand Total (৳)</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    value={editForm.grandTotal || 0}
-                    onChange={e => {
-                      const grandTotal = Number(e.target.value);
-                      const paidAmount = Number(editForm.paidAmount || 0);
-                      setEditForm({ ...editForm, grandTotal, dueAmount: Math.max(0, grandTotal - paidAmount) });
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Paid Amount (৳)</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    value={editForm.paidAmount || 0}
-                    onChange={e => {
-                      const paidAmount = Number(e.target.value);
-                      const grandTotal = Number(editForm.grandTotal || 0);
-                      setEditForm({ ...editForm, paidAmount, dueAmount: Math.max(0, grandTotal - paidAmount) });
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Invoice Status</label>
-                  <select
-                    className="form-select"
-                    value={editForm.status || 'COMPLETED'}
-                    onChange={e => setEditForm({ ...editForm, status: e.target.value })}
-                  >
-                    <option value="PAID">PAID</option>
-                    <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
-                    <option value="DUE">DUE</option>
-                    <option value="COMPLETED">COMPLETED</option>
-                    <option value="RETURNED">RETURNED</option>
-                    <option value="CANCELLED">CANCELLED</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Salesperson Name</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={editForm.salespersonName || ''}
-                    onChange={e => setEditForm({ ...editForm, salespersonName: e.target.value })}
-                  />
-                </div>
-                <div style={{ gridColumn: 'span 2' }}>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.75rem' }}>Notes / Remarks</label>
-                  <textarea
-                    rows={3}
-                    className="form-input"
-                    value={editForm.notes || ''}
-                    onChange={e => setEditForm({ ...editForm, notes: e.target.value })}
-                  />
-                </div>
-              </div>
+      {/* CANCEL SALE MODAL */}
+      {cancellingSale && (
+        <CancelSaleModal
+          sale={cancellingSale}
+          onClose={() => setCancellingSale(null)}
+          onCompleted={() => refreshSales()}
+        />
+      )}
 
-              <div style={{
-                padding: '1rem 1.5rem',
-                borderTop: '1px solid var(--border-color)',
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: '0.75rem',
-                background: 'rgba(0,0,0,0.2)'
-              }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setEditingSale(null)} disabled={isSaving}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={isSaving} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
-                  <Save size={15} />
-                  {isSaving ? 'Saving...' : 'Save & Overwrite Invoice'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* DELETE SALE MODAL (SOFT DELETE DEFAULT + RESTRICTED PERMANENT DELETE) */}
+      {deletingSale && (
+        <DeleteSaleModal
+          sale={deletingSale}
+          canPermanentDelete={canPermanentDelete}
+          onClose={() => setDeletingSale(null)}
+          onCompleted={() => refreshSales()}
+        />
+      )}
+
+      {/* ACTIVITY & PAYMENT / REFUND HISTORY MODAL */}
+      {historyModalState && (
+        <SaleHistoryAndPaymentsModal
+          sale={historyModalState.sale}
+          initialTab={historyModalState.tab}
+          canManagePayments={canManagePayments}
+          onClose={() => setHistoryModalState(null)}
+          onUpdated={() => refreshSales()}
+        />
       )}
         </>
       )}

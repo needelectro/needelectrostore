@@ -388,12 +388,30 @@ export interface Sale {
   payments?: PaymentBreakdown[];
   saleType: 'REGULAR' | 'EMI';
   emiAccountId?: string;
-  status?: 'COMPLETED' | 'PAID' | 'PARTIALLY_PAID' | 'DUE' | 'EMI' | 'RETURNED' | 'VOID' | 'CANCELLED' | 'REFUNDED' | 'DRAFT' | 'PENDING';
+  status?: 'COMPLETED' | 'PAID' | 'PARTIALLY_PAID' | 'DUE' | 'EMI' | 'RETURNED' | 'VOID' | 'CANCELLED' | 'DELETED' | 'REFUNDED' | 'DRAFT' | 'PENDING';
   salespersonId?: string;
   salespersonName?: string;
   quotationId?: string;
   notes?: string;
   metadata?: any;
+  version?: number;
+  isEdited?: boolean;
+  editedAt?: string | null;
+  lastModifiedBy?: string | null;
+  lastModifiedById?: string | null;
+  originalGrandTotal?: number | null;
+  excessPaidAmount?: number;
+  refundedAmount?: number;
+  customerCreditAmount?: number;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
+  deletionReason?: string | null;
+  stockRestoredOnDelete?: boolean;
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
+  updatedAt?: string;
   createdAt?: string;
 }
 

@@ -16,6 +16,13 @@ export const SYSTEM_PERMISSIONS: SystemPermissionDef[] = [
   // Sales & POS
   { id: 'perm_sales_view', module: 'sales', action: 'view', label: 'View Sales & Invoices', description: 'View past transactions and bills', isSensitive: false },
   { id: 'perm_sales_create', module: 'sales', action: 'create', label: 'Create Sales (POS)', description: 'Issue invoices and complete sales', isSensitive: false },
+  { id: 'perm_sales_edit', module: 'sales', action: 'edit', label: 'Edit Sales Invoices', description: 'Edit invoice products, quantities, prices, discounts, and customer details', isSensitive: true },
+  { id: 'perm_sales_delete', module: 'sales', action: 'delete', label: 'Soft-Delete Sales', description: 'Soft-delete mistakenly created sales with reason and optional stock restore', isSensitive: true },
+  { id: 'perm_sales_cancel', module: 'sales', action: 'cancel', label: 'Cancel Sales Invoices', description: 'Cancel sales, reverse stock movements, and preserve payment history', isSensitive: true },
+  { id: 'perm_sales_restore', module: 'sales', action: 'restore', label: 'Restore Deleted Sales', description: 'Restore soft-deleted sales records with inventory validation', isSensitive: true },
+  { id: 'perm_sales_permanent_delete', module: 'sales', action: 'permanent_delete', label: 'Permanently Delete Sales', description: 'Permanently purge eligible sales with zero financial/payment linkages', isSensitive: true },
+  { id: 'perm_sales_view_history', module: 'sales', action: 'view_history', label: 'View Sales Activity History', description: 'View immutable edit, cancellation, and deletion audit logs', isSensitive: false },
+  { id: 'perm_sales_manage_payments', module: 'sales', action: 'manage_payments', label: 'Manage Sale Payments & Refunds', description: 'Collect due payments, issue customer refunds, or record store credits', isSensitive: true },
   { id: 'perm_sales_discount', module: 'sales', action: 'apply_discount', label: 'Apply Custom Discounts', description: 'Discounts exceeding standard limits', isSensitive: true },
   { id: 'perm_sales_void', module: 'sales', action: 'void', label: 'Void/Cancel Sale', description: 'Revoke or cancel existing sales invoices', isSensitive: true },
   { id: 'perm_sales_return', module: 'sales', action: 'return', label: 'Process Sales Returns', description: 'Accept returned merchandise & refund', isSensitive: true },

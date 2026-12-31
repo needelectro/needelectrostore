@@ -6,6 +6,7 @@ import { createSaleSchema } from '@/lib/validations';
 import { sendNotification } from '@/lib/notifications';
 import { Prisma } from '@prisma/client';
 import { recordAccountMovement } from '@/lib/accounting';
+import { formatSaleRecord, isInactiveSaleStatus } from '@/lib/salesManagement';
 
 export async function GET(req: NextRequest) {
   let user: any = await authenticateRequest(req);
@@ -17,10 +18,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
   }
 
+  if (!hasPermission(user, 'sales', 'view') && user.role !== 'SUPER_ADMIN' && user.role !== 'ADMIN') {
+    return NextResponse.json({ success: false, error: 'Access denied: sales.view permission required.' }, { status: 403 });
+  }
+
   const { searchParams } = new URL(req.url);
   const branchId = searchParams.get('branchId');
   const customerId = searchParams.get('customerId');
   const status = searchParams.get('status');
+  const includeDeleted = searchParams.get('includeDeleted') === 'true';
   const saleType = searchParams.get('saleType');
   const salespersonId = searchParams.get('salespersonId');
   const startDate = searchParams.get('startDate');
@@ -36,18 +42,34 @@ export async function GET(req: NextRequest) {
   if (salespersonId && salespersonId !== 'ALL') where.salespersonId = salespersonId;
   if (saleType && saleType !== 'ALL') where.saleType = saleType;
 
+  // Hide soft-deleted sales by default unless explicitly requested or filtering by DELETED
+  if (status === 'DELETED') {
+    where.isDeleted = true;
+  } else if (!includeDeleted) {
+    where.isDeleted = false;
+  }
+
   // Status Filter
-  if (status && status !== 'ALL') {
-    if (status === 'DUE') {
+  if (status && status !== 'ALL' && status !== 'DELETED') {
+    if (status === 'ACTIVE') {
+      where.isDeleted = false;
+      where.status = { notIn: ['CANCELLED', 'VOID', 'DELETED'] };
+    } else if (status === 'EDITED') {
+      where.isEdited = true;
+      where.isDeleted = false;
+    } else if (status === 'DUE') {
       where.dueAmount = { gt: 0 };
-      where.status = { notIn: ['CANCELLED', 'VOID', 'RETURNED'] };
+      where.isDeleted = false;
+      where.status = { notIn: ['CANCELLED', 'VOID', 'RETURNED', 'DELETED'] };
     } else if (status === 'PAID') {
       where.dueAmount = { lte: 0 };
-      where.status = { notIn: ['CANCELLED', 'VOID', 'RETURNED'] };
+      where.isDeleted = false;
+      where.status = { notIn: ['CANCELLED', 'VOID', 'RETURNED', 'DELETED'] };
     } else if (status === 'PARTIALLY_PAID') {
       where.dueAmount = { gt: 0 };
       where.paidAmount = { gt: 0 };
-      where.status = { notIn: ['CANCELLED', 'VOID', 'RETURNED'] };
+      where.isDeleted = false;
+      where.status = { notIn: ['CANCELLED', 'VOID', 'RETURNED', 'DELETED'] };
     } else {
       where.status = status;
     }
@@ -115,101 +137,29 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const formattedSales = filteredSales.map((s) => {
-    const custBalance = Number(s.customer?.currentBalance || 0);
-    const subtotal = Number(s.subtotal);
-    const overallDiscount = Number(s.overallDiscount);
-    const vatAmount = Number(s.vatAmount);
-    const vatPercent = Number(s.vatPercent);
-    const deliveryCharge = Number((s as any).deliveryCharge || 0);
-    const serviceCharge = Number((s as any).serviceCharge || 0);
-    const otherCharges = Number((s as any).otherCharges || 0);
-    const grandTotal = Number(s.grandTotal);
-    const paidAmount = Number(s.paidAmount);
-    const dueAmount = Number(s.dueAmount);
-    const previousDue = Number((s as any).previousDue || custBalance);
-    const totalDue = Number((s as any).totalDue || previousDue + dueAmount);
-    const changeAmount = Number((s as any).changeAmount || 0);
+  const formattedSales = filteredSales.map((s) => formatSaleRecord(s));
 
-    return {
-      id: s.id,
-      invoiceNumber: s.invoiceNumber,
-      customerId: s.customerId,
-      customerName: s.customerName,
-      customerPhone: s.customerPhone,
-      customerEmail: (s as any).customerEmail || s.customer?.email || '',
-      customerAddress: (s as any).billingAddress || s.customer?.address || '',
-      customerType: (s as any).customerType || 'RETAIL',
-      customerCode: s.customer?.customerId || '',
-      billingAddress: (s as any).billingAddress || s.customer?.address || '',
-      shippingAddress: (s as any).shippingAddress || (s as any).billingAddress || s.customer?.address || '',
-      branchId: s.branchId,
-      branchName: s.branch?.name || '',
-      date: s.date ? s.date.toISOString().split('T')[0] : '',
-      createdAt: s.createdAt ? s.createdAt.toISOString() : (s.date ? s.date.toISOString() : ''),
-      subtotal,
-      overallDiscount,
-      vatAmount,
-      vatPercent,
-      deliveryCharge,
-      serviceCharge,
-      otherCharges,
-      grandTotal,
-      paidAmount,
-      dueAmount,
-      previousDue,
-      totalDue,
-      changeAmount,
-      payments: (s.payments as any) || [],
-      saleType: s.saleType,
-      emiAccountId: s.emiAccountId,
-      status: s.status,
-      salespersonId: s.salespersonId,
-      salespersonName: s.salespersonName,
-      notes: s.notes,
-      metadata: (s as any).metadata || null,
-      items: s.items.map((item) => ({
-        id: item.id,
-        productId: item.productId,
-        productName: item.productName,
-        sku: item.sku,
-        category: item.category,
-        brand: (item as any).product?.brand || '',
-        model: (item as any).product?.model || '',
-        specs: (item as any).product?.specs || (item as any).specs || null,
-        product: (item as any).product || null,
-        quantity: item.quantity,
-        unitPrice: Number(item.unitPrice),
-        discount: Number(item.discount),
-        total: Number(item.total),
-        warrantyMonths: item.warrantyMonths,
-        isSerialized: item.isSerialized,
-        serialNumbers: Array.isArray(item.serialNumbers) ? (item.serialNumbers as string[]) : [],
-        description: (item as any).description || '',
-        taxPercent: Number((item as any).taxPercent || 0),
-        taxAmount: Number((item as any).taxAmount || 0),
-      })),
-    };
-  });
-
-  // Calculate live aggregate stats for dashboard
+  // Calculate live aggregate stats for dashboard (strictly exclude CANCELLED / VOID / DELETED from active revenue)
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const activeSales = formattedSales.filter((s) => !isInactiveSaleStatus(s.status, s.isDeleted));
 
   const stats = {
-    totalInvoices: totalCount,
-    totalSalesVolume: formattedSales.reduce((acc, s) => acc + s.grandTotal, 0),
-    totalPaidVolume: formattedSales.reduce((acc, s) => acc + s.paidAmount, 0),
-    totalDueVolume: formattedSales.reduce((acc, s) => acc + s.dueAmount, 0),
-    todayInvoices: formattedSales.filter((s) => new Date(s.createdAt) >= today).length,
-    todaySales: formattedSales
+    totalInvoices: activeSales.length,
+    totalSalesVolume: activeSales.reduce((acc, s) => acc + s.grandTotal, 0),
+    totalPaidVolume: activeSales.reduce((acc, s) => acc + s.paidAmount, 0),
+    totalDueVolume: activeSales.reduce((acc, s) => acc + s.dueAmount, 0),
+    todayInvoices: activeSales.filter((s) => new Date(s.createdAt) >= today).length,
+    todaySales: activeSales
       .filter((s) => new Date(s.createdAt) >= today)
       .reduce((acc, s) => acc + s.grandTotal, 0),
-    paidCount: formattedSales.filter((s) => s.dueAmount === 0 && s.status !== 'CANCELLED').length,
-    dueCount: formattedSales.filter((s) => s.dueAmount > 0 && s.status !== 'CANCELLED').length,
-    emiCount: formattedSales.filter((s) => s.saleType === 'EMI').length,
-    cancelledCount: formattedSales.filter((s) => s.status === 'CANCELLED' || s.status === 'VOID').length,
-    returnedCount: formattedSales.filter((s) => s.status === 'RETURNED').length,
+    paidCount: activeSales.filter((s) => s.dueAmount === 0).length,
+    dueCount: activeSales.filter((s) => s.dueAmount > 0).length,
+    emiCount: activeSales.filter((s) => s.saleType === 'EMI').length,
+    editedCount: activeSales.filter((s) => s.isEdited).length,
+    cancelledCount: formattedSales.filter((s) => !s.isDeleted && (s.status === 'CANCELLED' || s.status === 'VOID')).length,
+    deletedCount: formattedSales.filter((s) => s.isDeleted).length,
+    returnedCount: activeSales.filter((s) => s.status === 'RETURNED').length,
   };
 
   return NextResponse.json({

@@ -244,7 +244,10 @@ interface ERPContextType {
 
   // Super Admin Master Omnipotent Controls
   updateSale: (saleId: string, updates: Partial<Sale>) => Promise<{ success: boolean; error?: string }>;
-  deleteSale: (saleId: string) => Promise<{ success: boolean; error?: string }>;
+  deleteSale: (saleId: string, options?: { mode?: 'SOFT' | 'PERMANENT'; reason?: string; restoreStock?: boolean; confirmationPhrase?: string; expectedVersion?: number }) => Promise<{ success: boolean; error?: string; blockingReasons?: string[] }>;
+  cancelSale: (saleId: string, reason: string, expectedVersion?: number) => Promise<{ success: boolean; error?: string }>;
+  restoreSale: (saleId: string, reason?: string) => Promise<{ success: boolean; error?: string }>;
+  refundOrCreditSale: (saleId: string, payload: { actionType: 'REFUND' | 'CUSTOMER_CREDIT'; amount: number; paymentMethod?: string; accountId?: string; reference?: string; reason: string }) => Promise<{ success: boolean; error?: string }>;
   recordInvoicePayment: (invoiceId: string, paymentData: { amount: number; paymentMethod: PaymentMethod; accountId?: string; reference?: string; notes?: string }) => Promise<{ success: boolean; data?: any; error?: string }>;
   updateEMIAccount: (accountId: string, updates: Partial<EMIAccount>) => Promise<{ success: boolean; error?: string }>;
   deleteEMIAccount: (accountId: string) => Promise<{ success: boolean; error?: string }>;
@@ -406,7 +409,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const refreshSales = async (): Promise<Sale[]> => {
     try {
-      const res = await api.sales.getSales();
+      const res = await api.sales.getSales({ includeDeleted: 'true' });
       if (res && res.success && Array.isArray(res.data)) {
         setSales(res.data);
         setStoredData('sales', res.data);
@@ -2511,17 +2514,69 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const deleteSale = async (saleId: string): Promise<{ success: boolean; error?: string }> => {
+  const deleteSale = async (
+    saleId: string,
+    options?: { mode?: 'SOFT' | 'PERMANENT'; reason?: string; restoreStock?: boolean; confirmationPhrase?: string; expectedVersion?: number }
+  ): Promise<{ success: boolean; error?: string; blockingReasons?: string[] }> => {
     try {
       const s = sales.find(x => x.id === saleId);
-      const res = await api.sales.deleteSale(saleId);
+      const res = await api.sales.deleteSale(saleId, options);
       if (!res || !res.success) throw new Error((res as any)?.error || 'Failed to delete sale.');
       await refreshFromDatabase();
-      logAction('POS', 'SUPER_ADMIN_DELETE_SALE', saleId, `Deleted sale ${s?.invoiceNumber || saleId}`);
-      addToast('info', 'Sale Deleted', `Sale ${s?.invoiceNumber || saleId} permanently removed.`);
+      logAction('POS', options?.mode === 'PERMANENT' ? 'SALE_PERMANENTLY_DELETED' : 'SALE_SOFT_DELETED', saleId, res.message || `Deleted sale ${s?.invoiceNumber || saleId}`);
+      addToast('info', options?.mode === 'PERMANENT' ? 'Sale Permanently Deleted' : 'Sale Soft-Deleted', res.message || `Sale ${s?.invoiceNumber || saleId} updated.`);
       return { success: true };
     } catch (err: any) {
       addToast('error', 'Delete Failed', err.message);
+      return { success: false, error: err.message, blockingReasons: err?.data?.blockingReasons };
+    }
+  };
+
+  const cancelSale = async (
+    saleId: string,
+    reason: string,
+    expectedVersion?: number
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await api.sales.cancelSale(saleId, { reason, expectedVersion });
+      if (!res || !res.success) throw new Error((res as any)?.error || 'Failed to cancel sale.');
+      await refreshFromDatabase();
+      addToast('info', 'Sale Cancelled', res.message || 'Invoice cancelled and stock restored.');
+      return { success: true };
+    } catch (err: any) {
+      addToast('error', 'Cancellation Failed', err.message);
+      return { success: false, error: err.message };
+    }
+  };
+
+  const restoreSale = async (
+    saleId: string,
+    reason?: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await api.sales.restoreSale(saleId, { reason: reason || 'Restored by administrator' });
+      if (!res || !res.success) throw new Error((res as any)?.error || 'Failed to restore sale.');
+      await refreshFromDatabase();
+      addToast('success', 'Sale Restored', res.message || 'Deleted invoice restored successfully.');
+      return { success: true };
+    } catch (err: any) {
+      addToast('error', 'Restore Failed', err.message);
+      return { success: false, error: err.message };
+    }
+  };
+
+  const refundOrCreditSale = async (
+    saleId: string,
+    payload: { actionType: 'REFUND' | 'CUSTOMER_CREDIT'; amount: number; paymentMethod?: string; accountId?: string; reference?: string; reason: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await api.sales.refundOrCredit(saleId, payload);
+      if (!res || !res.success) throw new Error((res as any)?.error || 'Failed to record refund/credit.');
+      await refreshFromDatabase();
+      addToast('success', payload.actionType === 'REFUND' ? 'Refund Recorded' : 'Customer Credit Issued', res.message);
+      return { success: true };
+    } catch (err: any) {
+      addToast('error', 'Adjustment Failed', err.message);
       return { success: false, error: err.message };
     }
   };
@@ -3017,6 +3072,9 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateInventoryRules,
         updateSale,
         deleteSale,
+        cancelSale,
+        restoreSale,
+        refundOrCreditSale,
         recordInvoicePayment,
         updateEMIAccount,
         deleteEMIAccount,

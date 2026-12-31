@@ -255,7 +255,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ onNavigate }) => {
               <div className="erp-card" style={{ background: 'var(--bg-card-muted)' }}>
                 <h4 style={{ fontWeight: '700', marginBottom: '0.5rem', color: '#10b981' }}>Total Invoiced Inflows</h4>
                 <div style={{ fontSize: '1.5rem', fontWeight: '800' }}>
-                  ৳{sales.reduce((s, i) => s + i.grandTotal, 0).toLocaleString()}
+                  ৳{sales.filter((i) => !i.isDeleted && i.status !== 'CANCELLED' && i.status !== 'VOID' && i.status !== 'DELETED').reduce((s, i) => s + i.grandTotal, 0).toLocaleString()}
                 </div>
               </div>
 
