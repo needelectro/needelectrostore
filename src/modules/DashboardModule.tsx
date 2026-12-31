@@ -1,2115 +1,1781 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useERP } from '../services/erpStore';
 import {
-  TrendingUp, Wallet, ShoppingCart, AlertTriangle, CalendarClock,
-  Boxes, Users, Wrench, ArrowUpRight, ArrowDownRight, Plus,
-  DollarSign, CheckCircle2, PackageCheck, Zap, Receipt, RotateCcw,
-  Building, ShieldCheck, Landmark, ArrowRight, Sparkles, ChevronRight,
-  Clock, Check, AlertCircle, Eye, RefreshCw, BarChart3, Layers,
-  CreditCard, Smartphone, Laptop, Tv, Shield, FileText, Activity
+  TrendingUp, TrendingDown, Wallet, ShoppingCart, AlertTriangle, CalendarClock,
+  Boxes, Users, Wrench, Receipt, Building, ShieldCheck, ArrowRight,
+  ChevronRight, RefreshCw, BarChart3, Truck, PackageSearch,
+  SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, Eye, EyeOff,
+  Activity, DollarSign, Plus, X, BookOpen
 } from 'lucide-react';
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
 
 interface DashboardModuleProps {
   onNavigate: (module: string, targetId?: string) => void;
 }
 
+type PerfTimeframe = '7D' | '30D' | '3M' | '6M' | '1Y';
+type OverviewTab = 'sales' | 'inventory' | 'finance' | 'operations';
+type ActivityFilter = 'ALL' | 'SALE' | 'PURCHASE' | 'PAYMENT' | 'STOCK' | 'CUSTOMER' | 'SERVICE';
+type WidgetId = 'quickActions' | 'businessOverview' | 'recentActivities';
+
+interface DashboardLayoutPrefs {
+  order: WidgetId[];
+  hidden: WidgetId[];
+}
+
+const DEFAULT_WIDGET_ORDER: WidgetId[] = ['quickActions', 'businessOverview', 'recentActivities'];
+
+const WIDGET_LABELS: Record<WidgetId, string> = {
+  quickActions: 'Quick Actions',
+  businessOverview: 'Business Overview & Analytics',
+  recentActivities: 'Recent Activities',
+};
+
+function formatCompactBDT(value: number): string {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  if (abs >= 10000000) return `${sign}৳${(abs / 10000000).toFixed(1)}Cr`;
+  if (abs >= 100000) return `${sign}৳${(abs / 100000).toFixed(1)}L`;
+  if (abs >= 1000) return `${sign}৳${(abs / 1000).toFixed(1)}k`;
+  return `${sign}৳${Math.round(abs).toLocaleString()}`;
+}
+
 export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) => {
-  const { 
-    sales, emiAccounts, emiPayments, products, customers, suppliers,
-    expenses, services, settings, branches, selectedBranch,
-    financialAccounts, investments, purchases, currentUser, hasPermission
+  const {
+    sales,
+    emiAccounts,
+    emiPayments,
+    products,
+    customers,
+    suppliers,
+    expenses,
+    services,
+    warrantyClaims,
+    branches,
+    selectedBranch,
+    financialAccounts,
+    purchases,
+    inventoryTransactions,
+    currentUser,
+    hasPermission,
+    refreshFromDatabase,
   } = useERP();
 
-  const [perfTimeframe, setPerfTimeframe] = useState<'7D' | '30D' | '3M' | '6M' | '1Y'>('7D');
+  const [perfTimeframe, setPerfTimeframe] = useState<PerfTimeframe>('7D');
+  const [overviewTab, setOverviewTab] = useState<OverviewTab>('sales');
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>('ALL');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [layoutPrefs, setLayoutPrefs] = useState<DashboardLayoutPrefs>({
+    order: DEFAULT_WIDGET_ORDER,
+    hidden: [],
+  });
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Restore per-user dashboard widget preferences
+  useEffect(() => {
+    if (!currentUser?.id || typeof window === 'undefined') return;
+    try {
+      const saved = localStorage.getItem(`ne_erp_dashboard_prefs_${currentUser.id}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed?.order)) {
+          const validOrder = parsed.order.filter((id: string): id is WidgetId =>
+            DEFAULT_WIDGET_ORDER.includes(id as WidgetId)
+          );
+          const missing = DEFAULT_WIDGET_ORDER.filter((id) => !validOrder.includes(id));
+          setLayoutPrefs({
+            order: [...validOrder, ...missing],
+            hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
+          });
+        }
+      }
+    } catch {}
+  }, [currentUser?.id]);
+
+  const saveLayoutPrefs = useCallback(
+    (next: DashboardLayoutPrefs) => {
+      setLayoutPrefs(next);
+      if (currentUser?.id && typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(`ne_erp_dashboard_prefs_${currentUser.id}`, JSON.stringify(next));
+        } catch {}
+      }
+    },
+    [currentUser?.id]
+  );
+
+  const toggleWidget = (id: WidgetId) => {
+    const isHidden = layoutPrefs.hidden.includes(id);
+    saveLayoutPrefs({
+      ...layoutPrefs,
+      hidden: isHidden ? layoutPrefs.hidden.filter((w) => w !== id) : [...layoutPrefs.hidden, id],
+    });
+  };
+
+  const moveWidget = (id: WidgetId, dir: -1 | 1) => {
+    const idx = layoutPrefs.order.indexOf(id);
+    const nextIdx = idx + dir;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= layoutPrefs.order.length) return;
+    const nextOrder = [...layoutPrefs.order];
+    [nextOrder[idx], nextOrder[nextIdx]] = [nextOrder[nextIdx], nextOrder[idx]];
+    saveLayoutPrefs({ ...layoutPrefs, order: nextOrder });
+  };
+
+  const restoreDefaultLayout = () => {
+    saveLayoutPrefs({ order: DEFAULT_WIDGET_ORDER, hidden: [] });
+  };
+
+  const handleRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await refreshFromDatabase();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // Date helpers
+  const todayDate = useMemo(() => new Date(), []);
+  const todayStr = todayDate.toISOString().split('T')[0];
+  const yesterdayStr = useMemo(() => {
+    const d = new Date(todayDate);
+    d.setDate(d.getDate() - 1);
+    return d.toISOString().split('T')[0];
+  }, [todayDate]);
   const currentMonth = todayStr.substring(0, 7);
 
-  // Dynamic Permission-Driven Visibility (No hardcoded role bypasses)
-  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
-  const canViewFinance = isSuperAdmin || hasPermission('accounting') || hasPermission('cash_management') || hasPermission('dashboard.view_profit');
-  const canViewInvestments = isSuperAdmin || hasPermission('accounting.manage_investments');
+  // Strict RBAC flags (respects roles, direct permissions, and revoked permissions)
+  const canSales = hasPermission('sales') || hasPermission('pos');
+  const canProducts = hasPermission('products');
+  const canInventory = hasPermission('inventory') || hasPermission('products');
+  const canPurchases = hasPermission('purchases');
+  const canCustomers = hasPermission('customers');
+  const canSuppliers = hasPermission('suppliers');
+  const canEmi = hasPermission('emi');
+  const canService = hasPermission('service');
+  const canWarranty = hasPermission('warranty');
+  const canCash = hasPermission('cash_management');
+  const canAccounting = hasPermission('accounting');
+  const canLedgers = hasPermission('ledgers');
+  const canExpenses = hasPermission('expenses');
+  const canReports = hasPermission('reports');
+  const canViewProfit = hasPermission('dashboard.view_profit') || canAccounting || canReports;
 
-  // 1. Real-Time Financial & Sales Calculations
-  const todaySalesList = useMemo(() => sales.filter(s => s.date === todayStr || s.createdAt?.startsWith(todayStr)), [sales, todayStr]);
-  const todaySales = useMemo(() => todaySalesList.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0), [todaySalesList]);
-  const todayCollected = useMemo(() => todaySalesList.reduce((sum, s) => sum + (Number(s.paidAmount) || 0), 0), [todaySalesList]);
+  // Exclude cancelled/void sales from revenue metrics
+  const validSales = useMemo(
+    () => sales.filter((s) => s.status !== 'VOID' && s.status !== 'CANCELLED' && s.status !== 'REFUNDED'),
+    [sales]
+  );
 
-  // Today's EMI collections
-  const todayEmiPayments = useMemo(() => emiPayments.filter(p => p.paymentDate === todayStr), [emiPayments, todayStr]);
-  const todayEmiCollected = useMemo(() => todayEmiPayments.reduce((sum, p) => sum + (Number(p.amount) || 0) + (Number(p.penaltyPaid) || 0), 0), [todayEmiPayments]);
-  const totalTodayCashInflow = todayCollected + todayEmiCollected;
+  // 1. Today's & Yesterday's Sales
+  const todaySalesList = useMemo(
+    () => validSales.filter((s) => s.date === todayStr || s.createdAt?.startsWith(todayStr)),
+    [validSales, todayStr]
+  );
+  const yesterdaySalesList = useMemo(
+    () => validSales.filter((s) => s.date === yesterdayStr || s.createdAt?.startsWith(yesterdayStr)),
+    [validSales, yesterdayStr]
+  );
 
-  // Monthly stats
-  const monthSalesList = useMemo(() => sales.filter(s => s.date?.startsWith(currentMonth) || s.createdAt?.startsWith(currentMonth)), [sales, currentMonth]);
-  const monthSales = useMemo(() => monthSalesList.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0), [monthSalesList]);
-  const monthExpenses = useMemo(() => expenses.filter(e => e.date?.startsWith(currentMonth)).reduce((sum, e) => sum + (Number(e.amount) || 0), 0), [expenses, currentMonth]);
-  
-  // COGS and Profit
+  const todaySales = useMemo(
+    () => todaySalesList.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0),
+    [todaySalesList]
+  );
+  const todayCollected = useMemo(
+    () => todaySalesList.reduce((sum, s) => sum + (Number(s.paidAmount) || 0), 0),
+    [todaySalesList]
+  );
+  const yesterdaySales = useMemo(
+    () => yesterdaySalesList.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0),
+    [yesterdaySalesList]
+  );
+  // Show comparison indicator ONLY when supported by actual yesterday data (> 0)
+  const todaySalesDelta =
+    yesterdaySales > 0 ? Math.round(((todaySales - yesterdaySales) / yesterdaySales) * 100) : null;
+
+  // 2. Monthly Revenue, COGS, Expenses & Net Profit
+  const monthSalesList = useMemo(
+    () => validSales.filter((s) => s.date?.startsWith(currentMonth) || s.createdAt?.startsWith(currentMonth)),
+    [validSales, currentMonth]
+  );
+  const monthSales = useMemo(
+    () => monthSalesList.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0),
+    [monthSalesList]
+  );
+  const monthExpenses = useMemo(
+    () => expenses.filter((e) => e.date?.startsWith(currentMonth)).reduce((sum, e) => sum + (Number(e.amount) || 0), 0),
+    [expenses, currentMonth]
+  );
   const monthCOGS = useMemo(() => {
     return monthSalesList.reduce((sum, s) => {
-      return sum + (s.items || []).reduce((iSum, item) => {
-        const prod = products.find(p => p.id === item.productId);
-        const unitCost = Number(prod?.costPrice) || (Number(item.unitPrice) * 0.78);
-        return iSum + (unitCost * Number(item.quantity || 1));
-      }, 0);
+      return (
+        sum +
+        (s.items || []).reduce((iSum, item) => {
+          const prod = products.find((p) => p.id === item.productId);
+          const unitCost = Number(prod?.costPrice || prod?.purchasePrice || 0);
+          return iSum + unitCost * Number(item.quantity || 1);
+        }, 0)
+      );
     }, 0);
   }, [monthSalesList, products]);
+  const monthNetProfit = Math.round(monthSales - monthCOGS - monthExpenses);
 
-  const monthGrossProfit = monthSales - monthCOGS;
-  const monthNetProfit = monthGrossProfit - monthExpenses;
+  // 3. Inventory & Stock Valuation (Real DB values)
+  const totalAvailableUnits = useMemo(
+    () => products.reduce((sum, p) => sum + Math.max(0, Number(p.currentStock || 0)), 0),
+    [products]
+  );
+  const outOfStockProducts = useMemo(
+    () => products.filter((p) => Number(p.currentStock || 0) <= 0),
+    [products]
+  );
+  const lowStockProducts = useMemo(
+    () =>
+      products.filter((p) => {
+        const stock = Number(p.currentStock || 0);
+        const min = Number(p.minStock || 5);
+        return stock > 0 && stock <= min;
+      }),
+    [products]
+  );
+  const totalStockCostValue = useMemo(
+    () =>
+      products.reduce(
+        (sum, p) => sum + Math.max(0, Number(p.currentStock || 0)) * Number(p.costPrice || p.purchasePrice || 0),
+        0
+      ),
+    [products]
+  );
+  const totalStockRetailValue = useMemo(
+    () =>
+      products.reduce(
+        (sum, p) => sum + Math.max(0, Number(p.currentStock || 0)) * Number(p.retailPrice || 0),
+        0
+      ),
+    [products]
+  );
 
-  // Cash and Liquidity (Section 31)
-  const totalCashBalance = useMemo(() => financialAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0), [financialAccounts]);
-  const mainCashDrawer = useMemo(() => financialAccounts.find(a => a.id === 'acc-1') || financialAccounts[0], [financialAccounts]);
-  const physicalCashBalance = useMemo(() => financialAccounts.filter(a => a.type === 'CASH').reduce((sum, a) => sum + (Number(a.balance) || 0), 0), [financialAccounts]);
-  const digitalBankBalance = useMemo(() => financialAccounts.filter(a => a.type !== 'CASH').reduce((sum, a) => sum + (Number(a.balance) || 0), 0), [financialAccounts]);
+  const inventoryByCategory = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; units: number; value: number }>();
+    products.forEach((p) => {
+      const cat = p.category || 'Other';
+      const units = Math.max(0, Number(p.currentStock || 0));
+      const val = units * Number(p.costPrice || p.purchasePrice || p.retailPrice || 0);
+      const entry = map.get(cat) || { name: cat, count: 0, units: 0, value: 0 };
+      entry.count += 1;
+      entry.units += units;
+      entry.value += val;
+      map.set(cat, entry);
+    });
+    return Array.from(map.values())
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
+  }, [products]);
 
-  const todayCashInflow = useMemo(() => {
-    const salesCash = todaySalesList.reduce((sum, s) => {
-      if (Array.isArray(s.payments) && s.payments.length > 0) {
-        return sum + s.payments.filter(p => p.method?.toLowerCase() === 'cash').reduce((pSum, p) => pSum + (Number(p.amount) || 0), 0);
-      }
-      return sum + ((s as any).paymentMethod?.toLowerCase() === 'cash' ? (Number(s.paidAmount) || 0) : 0);
-    }, 0);
-    const emiCash = todayEmiPayments.filter(p => p.paymentMethod?.toLowerCase() === 'cash').reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-    return salesCash + emiCash;
-  }, [todaySalesList, todayEmiPayments]);
+  // 4. Receivables, Payables, Cash & EMI
+  const customerDirectDue = useMemo(
+    () => customers.reduce((sum, c) => sum + Math.max(0, Number(c.currentBalance || 0)), 0),
+    [customers]
+  );
+  const activeEmiAccounts = useMemo(
+    () => emiAccounts.filter((e) => e.status === 'ACTIVE'),
+    [emiAccounts]
+  );
+  const totalPendingEmi = useMemo(
+    () => activeEmiAccounts.reduce((sum, e) => sum + Math.max(0, Number(e.remainingBalance || 0)), 0),
+    [activeEmiAccounts]
+  );
+  const customerOutstanding = Math.round(customerDirectDue + totalPendingEmi);
 
-  const todayCashOutflow = useMemo(() => {
-    return expenses.filter(e => e.date === todayStr && e.paymentMethod?.toLowerCase() === 'cash').reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-  }, [expenses, todayStr]);
+  const supplierPayables = useMemo(
+    () => suppliers.reduce((sum, s) => sum + Math.max(0, Number(s.currentPayable || 0)), 0),
+    [suppliers]
+  );
 
-  const todayNetCash = todayCashInflow - todayCashOutflow;
+  const totalCashBalance = useMemo(
+    () => financialAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0),
+    [financialAccounts]
+  );
+  const physicalCashBalance = useMemo(
+    () => financialAccounts.filter((a) => a.type === 'CASH').reduce((sum, a) => sum + (Number(a.balance) || 0), 0),
+    [financialAccounts]
+  );
+  const digitalBankBalance = useMemo(
+    () => financialAccounts.filter((a) => a.type !== 'CASH').reduce((sum, a) => sum + (Number(a.balance) || 0), 0),
+    [financialAccounts]
+  );
 
-  const paymentMethodBalances = useMemo(() => [
-    { name: 'Physical Cash', amount: physicalCashBalance, color: '#10b981' },
-    { name: 'bKash Wallet', amount: Number(financialAccounts.find(a => a.name.toLowerCase().includes('bkash'))?.balance || 0), color: '#e11d48' },
-    { name: 'Nagad Wallet', amount: Number(financialAccounts.find(a => a.name.toLowerCase().includes('nagad'))?.balance || 0), color: '#ea580c' },
-    { name: 'Bank Accounts', amount: financialAccounts.filter(a => a.type === 'BANK').reduce((sum, a) => sum + Number(a.balance || 0), 0), color: '#0284c7' }
-  ], [financialAccounts, physicalCashBalance]);
+  const paymentMethodBalances = useMemo(
+    () => [
+      { name: 'Physical Cash', amount: physicalCashBalance, color: '#10b981' },
+      {
+        name: 'bKash',
+        amount: Number(financialAccounts.find((a) => a.name.toLowerCase().includes('bkash'))?.balance || 0),
+        color: '#e11d48',
+      },
+      {
+        name: 'Nagad',
+        amount: Number(financialAccounts.find((a) => a.name.toLowerCase().includes('nagad'))?.balance || 0),
+        color: '#ea580c',
+      },
+      {
+        name: 'Bank Accounts',
+        amount: financialAccounts.filter((a) => a.type === 'BANK').reduce((sum, a) => sum + (Number(a.balance) || 0), 0),
+        color: '#008CFF',
+      },
+    ],
+    [financialAccounts, physicalCashBalance]
+  );
 
-  const branchCashBalances = useMemo(() => branches.map(b => {
-    const bAccounts = financialAccounts.filter(a => (a as any).branchId === b.id || (!(a as any).branchId && b.id === 'branch-1'));
-    const bal = bAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
-    return { name: b.name, balance: bal };
-  }), [branches, financialAccounts]);
+  // 5. Operational Alert Queues (Real DB records only)
+  const overdueEmiAccounts = useMemo(
+    () => emiAccounts.filter((e) => (e.installments || []).some((i) => i.status === 'OVERDUE')),
+    [emiAccounts]
+  );
+  const dueTodayEmiAccounts = useMemo(
+    () => emiAccounts.filter((e) => (e.installments || []).some((i) => i.status === 'DUE_TODAY' || (i.dueDate === todayStr && i.status !== 'PAID'))),
+    [emiAccounts, todayStr]
+  );
+  const dueSalesList = useMemo(
+    () =>
+      validSales.filter(
+        (s) => Number(s.dueAmount || 0) > 0 || Number(s.grandTotal || 0) - Number(s.paidAmount || 0) > 0.5
+      ),
+    [validSales]
+  );
+  const pendingPurchasesList = useMemo(
+    () => (purchases || []).filter((p) => p.status === 'Draft' || p.status === 'Partially Paid' || Number(p.dueAmount || 0) > 0),
+    [purchases]
+  );
+  const pendingServices = useMemo(
+    () => services.filter((s) => s.status === 'Pending' || s.status === 'In Progress' || s.status === 'Assigned'),
+    [services]
+  );
+  const pendingWarrantyClaims = useMemo(
+    () => (warrantyClaims || []).filter((w) => w.status === 'PENDING' || w.status === 'IN_INSPECTION'),
+    [warrantyClaims]
+  );
 
-  // Stock and Inventory
-  const totalStockValue = useMemo(() => products.reduce((sum, p) => sum + (Number(p.currentStock || 0) * (Number(p.costPrice) || 0)), 0), [products]);
-  const lowStockProducts = useMemo(() => products.filter(p => Number(p.currentStock || 0) <= Number(p.minStock || 5)), [products]);
+  // 6. Business Overview Chart Series (Real Sales, Purchases, Expenses)
+  const trendChartData = useMemo(() => {
+    const days =
+      perfTimeframe === '7D'
+        ? 7
+        : perfTimeframe === '30D'
+        ? 30
+        : perfTimeframe === '3M'
+        ? 90
+        : perfTimeframe === '6M'
+        ? 180
+        : 365;
 
-  // Receivables & Dues
-  const customerDirectDue = useMemo(() => customers.reduce((sum, c) => sum + (Number(c.currentBalance) > 0 ? Number(c.currentBalance) : 0), 0), [customers]);
-  const activeEmiAccounts = useMemo(() => emiAccounts.filter(e => e.status === 'ACTIVE'), [emiAccounts]);
-  const totalPendingEmi = useMemo(() => activeEmiAccounts.reduce((sum, e) => sum + (Number(e.remainingBalance) || 0), 0), [activeEmiAccounts]);
-  const totalReceivables = customerDirectDue + totalPendingEmi;
-
-  // EMI metrics
-  const todayEmiDueAmount = useMemo(() => {
-    return emiAccounts.reduce((sum, e) => {
-      return sum + (e.installments || [])
-        .filter(i => i.dueDate === todayStr && i.status !== 'PAID')
-        .reduce((iSum, i) => iSum + (Number(i.amount) - Number(i.paidAmount || 0)), 0);
-    }, 0);
-  }, [emiAccounts, todayStr]);
-
-  const overdueEmiAccounts = useMemo(() => emiAccounts.filter(e => (e.installments || []).some(i => i.status === 'OVERDUE')), [emiAccounts]);
-  const monthEmiCollection = useMemo(() => emiPayments.filter(p => p.paymentDate?.startsWith(currentMonth)).reduce((sum, p) => sum + (Number(p.amount) || 0), 0), [emiPayments, currentMonth]);
-
-  // Services
-  const pendingServices = useMemo(() => services.filter(s => s.status === 'Pending' || s.status === 'In Progress'), [services]);
-  const completedServices = useMemo(() => services.filter(s => s.status === 'Completed'), [services]);
-
-  // Investments
-  const totalInvestments = useMemo(() => investments.reduce((sum, i) => sum + (Number(i.amount) || 0), 0), [investments]);
-
-  // Due sales
-  const dueSalesList = useMemo(() => sales.filter(s => (Number(s.dueAmount) || 0) > 0 || ((Number(s.grandTotal) || 0) - (Number(s.paidAmount) || 0)) > 0.01), [sales]);
-
-  // Chart Data: Dynamic range
-  const performanceChartData = useMemo(() => {
-    const days = perfTimeframe === '7D' ? 7 : perfTimeframe === '30D' ? 30 : perfTimeframe === '3M' ? 90 : 180;
-    const data = [];
+    const bucketCount = days <= 30 ? days : days <= 90 ? 12 : 12;
+    const stepDays = Math.max(1, Math.floor(days / bucketCount));
+    const data: Array<{ label: string; sales: number; purchases: number; expenses: number }> = [];
     const now = new Date();
 
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(now.getDate() - i);
-      const dateKey = d.toISOString().split('T')[0];
-      const dayLabel = days <= 7 
-        ? d.toLocaleDateString('en-US', { weekday: 'short' })
-        : days <= 30 
-        ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-        : d.toLocaleDateString('en-US', { month: 'short' });
+    if (days <= 30) {
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const key = d.toISOString().split('T')[0];
+        const label =
+          days <= 7
+            ? d.toLocaleDateString('en-US', { weekday: 'short' })
+            : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-      // Aggregate sales on that day
-      const daySales = sales
-        .filter(s => s.date === dateKey || s.createdAt?.startsWith(dateKey))
+        const daySales = validSales
+          .filter((s) => s.date === key || s.createdAt?.startsWith(key))
+          .reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0);
+        const dayPurchases = (purchases || [])
+          .filter((p) => p.status !== 'Cancelled' && (p.date === key || p.createdAt?.startsWith(key)))
+          .reduce((sum, p) => sum + (Number(p.total) || 0), 0);
+        const dayExpenses = expenses
+          .filter((e) => e.date === key)
+          .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+        data.push({ label, sales: Math.round(daySales), purchases: Math.round(dayPurchases), expenses: Math.round(dayExpenses) });
+      }
+    } else {
+      for (let i = bucketCount - 1; i >= 0; i--) {
+        const end = new Date(now);
+        end.setDate(now.getDate() - i * stepDays);
+        const start = new Date(end);
+        start.setDate(end.getDate() - stepDays + 1);
+        const startKey = start.toISOString().split('T')[0];
+        const endKey = end.toISOString().split('T')[0];
+        const label = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+        const bucketSales = validSales
+          .filter((s) => {
+            const k = (s.date || s.createdAt || '').slice(0, 10);
+            return k >= startKey && k <= endKey;
+          })
+          .reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0);
+        const bucketPurchases = (purchases || [])
+          .filter((p) => {
+            const k = (p.date || p.createdAt || '').slice(0, 10);
+            return p.status !== 'Cancelled' && k >= startKey && k <= endKey;
+          })
+          .reduce((sum, p) => sum + (Number(p.total) || 0), 0);
+        const bucketExpenses = expenses
+          .filter((e) => {
+            const k = (e.date || '').slice(0, 10);
+            return k >= startKey && k <= endKey;
+          })
+          .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+        data.push({
+          label,
+          sales: Math.round(bucketSales),
+          purchases: Math.round(bucketPurchases),
+          expenses: Math.round(bucketExpenses),
+        });
+      }
+    }
+
+    return data;
+  }, [validSales, purchases, expenses, perfTimeframe]);
+
+  // Branch summary (real branches + sales & cash per branch)
+  const branchPerformance = useMemo(() => {
+    return branches.map((b) => {
+      const branchSalesTotal = validSales
+        .filter((s) => s.branchId === b.id)
         .reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0);
+      const branchCash = financialAccounts
+        .filter((a) => (a as any).branchId === b.id || (!(a as any).branchId && b.id === branches[0]?.id))
+        .reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
+      return {
+        id: b.id,
+        name: b.name,
+        code: b.code,
+        salesTotal: branchSalesTotal,
+        cashBalance: branchCash,
+      };
+    });
+  }, [branches, validSales, financialAccounts]);
 
-      // Aggregate expenses on that day
-      const dayExpenses = expenses
-        .filter(e => e.date === dateKey)
-        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  // 7. Priority Business Summary KPI Cards (8 primary + role-tailored fallbacks, strictly RBAC-filtered)
+  const kpiCards = useMemo(() => {
+    const candidates: Array<{
+      id: string;
+      label: string;
+      value: string | number;
+      subtext: string;
+      delta?: number | null;
+      target: string;
+      icon: React.ComponentType<any>;
+      allowed: boolean;
+      alert?: boolean;
+    }> = [
+      {
+        id: 'todaySales',
+        label: "Today's Sales",
+        value: `৳${Math.round(todaySales).toLocaleString()}`,
+        subtext: todayCollected > 0 ? `Collected: ৳${Math.round(todayCollected).toLocaleString()}` : `Month: ${formatCompactBDT(monthSales)}`,
+        delta: todaySalesDelta,
+        target: 'sales',
+        icon: TrendingUp,
+        allowed: canSales || canAccounting,
+      },
+      {
+        id: 'todayOrders',
+        label: "Today's Orders / Invoices",
+        value: todaySalesList.length,
+        subtext: `${monthSalesList.length} invoices this month`,
+        target: 'sales',
+        icon: ShoppingCart,
+        allowed: canSales,
+      },
+      {
+        id: 'totalProducts',
+        label: 'Total Products',
+        value: products.length.toLocaleString(),
+        subtext: `${outOfStockProducts.length} out of stock`,
+        target: 'products',
+        icon: PackageSearch,
+        allowed: canProducts || canInventory,
+      },
+      {
+        id: 'availableStock',
+        label: 'Available Stock',
+        value: totalAvailableUnits.toLocaleString(),
+        subtext: totalStockCostValue > 0 ? `Valuation: ${formatCompactBDT(totalStockCostValue)}` : 'Units ready for sale',
+        target: 'inventory',
+        icon: Boxes,
+        allowed: canInventory,
+      },
+      {
+        id: 'lowStock',
+        label: 'Low Stock Products',
+        value: lowStockProducts.length + outOfStockProducts.length,
+        subtext:
+          outOfStockProducts.length > 0
+            ? `${lowStockProducts.length} low · ${outOfStockProducts.length} out`
+            : 'Below minimum threshold',
+        target: 'inventory',
+        icon: AlertTriangle,
+        allowed: canInventory,
+        alert: lowStockProducts.length + outOfStockProducts.length > 0,
+      },
+      {
+        id: 'customerOutstanding',
+        label: 'Customer Outstanding',
+        value: `৳${customerOutstanding.toLocaleString()}`,
+        subtext: totalPendingEmi > 0 ? `EMI: ${formatCompactBDT(totalPendingEmi)} · Due: ${formatCompactBDT(customerDirectDue)}` : 'Receivables pending',
+        target: canLedgers ? 'ledgers' : canCustomers ? 'customers' : 'emi',
+        icon: BookOpen,
+        allowed: canLedgers || canCustomers || canEmi || canAccounting,
+      },
+      {
+        id: 'cashPosition',
+        label: 'Cash Position',
+        value: `৳${Math.round(totalCashBalance).toLocaleString()}`,
+        subtext: `Cash: ${formatCompactBDT(physicalCashBalance)} · Bank: ${formatCompactBDT(digitalBankBalance)}`,
+        target: 'cash_management',
+        icon: Wallet,
+        allowed: canCash || canAccounting,
+      },
+      {
+        id: 'monthlyNetProfit',
+        label: 'Monthly Net Profit',
+        value: `৳${monthNetProfit.toLocaleString()}`,
+        subtext: `Rev ${formatCompactBDT(monthSales)} · Exp ${formatCompactBDT(monthExpenses)}`,
+        target: canReports ? 'reports' : 'accounting',
+        icon: DollarSign,
+        allowed: canViewProfit,
+      },
+      // Specialized role fallbacks so Technicians / Service / Purchase staff always see relevant top metrics
+      {
+        id: 'pendingServices',
+        label: 'Active Service Jobs',
+        value: pendingServices.length,
+        subtext: `${services.filter((s) => s.status === 'Completed').length} completed total`,
+        target: 'service',
+        icon: Wrench,
+        allowed: canService,
+      },
+      {
+        id: 'warrantyClaims',
+        label: 'Pending Warranty Claims',
+        value: pendingWarrantyClaims.length,
+        subtext: `${(warrantyClaims || []).length} total claims`,
+        target: 'warranty',
+        icon: ShieldCheck,
+        allowed: canWarranty,
+      },
+      {
+        id: 'supplierPayables',
+        label: 'Supplier Payables',
+        value: `৳${Math.round(supplierPayables).toLocaleString()}`,
+        subtext: `${suppliers.length} registered suppliers`,
+        target: canSuppliers ? 'suppliers' : 'purchases',
+        icon: Truck,
+        allowed: canSuppliers || canPurchases,
+      },
+      {
+        id: 'activeEmi',
+        label: 'Active EMI Contracts',
+        value: activeEmiAccounts.length,
+        subtext: overdueEmiAccounts.length > 0 ? `${overdueEmiAccounts.length} overdue` : 'All schedules tracked',
+        target: 'emi',
+        icon: CalendarClock,
+        allowed: canEmi,
+        alert: overdueEmiAccounts.length > 0,
+      },
+    ];
 
-      const dayProfit = Math.max(0, (daySales * 0.22) - dayExpenses);
+    return candidates.filter((c) => c.allowed).slice(0, 8);
+  }, [
+    todaySales,
+    todayCollected,
+    monthSales,
+    todaySalesDelta,
+    todaySalesList.length,
+    monthSalesList.length,
+    products.length,
+    outOfStockProducts.length,
+    totalAvailableUnits,
+    totalStockCostValue,
+    lowStockProducts.length,
+    customerOutstanding,
+    totalPendingEmi,
+    customerDirectDue,
+    totalCashBalance,
+    physicalCashBalance,
+    digitalBankBalance,
+    monthNetProfit,
+    monthExpenses,
+    pendingServices.length,
+    services,
+    pendingWarrantyClaims.length,
+    warrantyClaims,
+    supplierPayables,
+    suppliers.length,
+    activeEmiAccounts.length,
+    overdueEmiAccounts.length,
+    canSales,
+    canAccounting,
+    canProducts,
+    canInventory,
+    canLedgers,
+    canCustomers,
+    canEmi,
+    canCash,
+    canReports,
+    canViewProfit,
+    canService,
+    canWarranty,
+    canSuppliers,
+    canPurchases,
+  ]);
 
-      data.push({
-        date: dayLabel,
-        revenue: daySales,
-        expenses: dayExpenses,
-        profit: Math.round(dayProfit)
+  // 8. Attention Required Alerts (ONLY non-zero real records, strictly RBAC-filtered)
+  const attentionAlerts = useMemo(() => {
+    const list: Array<{ id: string; label: string; count: number; detail: string; severity: 'high' | 'medium'; target: string }> = [];
+
+    if (canInventory && outOfStockProducts.length > 0) {
+      list.push({
+        id: 'out-of-stock',
+        label: 'Out-of-Stock Products',
+        count: outOfStockProducts.length,
+        detail: 'Zero stock remaining',
+        severity: 'high',
+        target: 'inventory',
       });
     }
-    return data;
-  }, [sales, expenses, perfTimeframe]);
+    if (canInventory && lowStockProducts.length > 0) {
+      list.push({
+        id: 'low-stock',
+        label: 'Low Stock Products',
+        count: lowStockProducts.length,
+        detail: 'Below minimum level',
+        severity: 'medium',
+        target: 'inventory',
+      });
+    }
+    if (canSales && dueSalesList.length > 0) {
+      list.push({
+        id: 'due-invoices',
+        label: 'Customer Invoices Due',
+        count: dueSalesList.length,
+        detail: `৳${Math.round(customerDirectDue).toLocaleString()} balance`,
+        severity: 'medium',
+        target: 'sales',
+      });
+    }
+    if (canEmi && overdueEmiAccounts.length > 0) {
+      list.push({
+        id: 'overdue-emi',
+        label: 'Overdue Payments (EMI)',
+        count: overdueEmiAccounts.length,
+        detail: 'Installments past due',
+        severity: 'high',
+        target: 'emi',
+      });
+    }
+    if (canEmi && dueTodayEmiAccounts.length > 0) {
+      list.push({
+        id: 'due-today-emi',
+        label: 'EMI Collection Due',
+        count: dueTodayEmiAccounts.length,
+        detail: 'Scheduled for today',
+        severity: 'medium',
+        target: 'emi',
+      });
+    }
+    if (canPurchases && pendingPurchasesList.length > 0) {
+      list.push({
+        id: 'pending-purchases',
+        label: 'Pending Purchase Inflow',
+        count: pendingPurchasesList.length,
+        detail: 'Draft or unpaid POs',
+        severity: 'medium',
+        target: 'purchases',
+      });
+    }
+    if (canService && pendingServices.length > 0) {
+      list.push({
+        id: 'pending-services',
+        label: 'Pending Service Requests',
+        count: pendingServices.length,
+        detail: 'Active workshop queue',
+        severity: 'medium',
+        target: 'service',
+      });
+    }
+    if (canWarranty && pendingWarrantyClaims.length > 0) {
+      list.push({
+        id: 'pending-warranty',
+        label: 'Pending Warranty Claims',
+        count: pendingWarrantyClaims.length,
+        detail: 'Awaiting resolution',
+        severity: 'medium',
+        target: 'warranty',
+      });
+    }
 
-  // Recent timeline activities
+    return list;
+  }, [
+    canInventory,
+    outOfStockProducts.length,
+    lowStockProducts.length,
+    canSales,
+    dueSalesList.length,
+    customerDirectDue,
+    canEmi,
+    overdueEmiAccounts.length,
+    dueTodayEmiAccounts.length,
+    canPurchases,
+    pendingPurchasesList.length,
+    canService,
+    pendingServices.length,
+    canWarranty,
+    pendingWarrantyClaims.length,
+  ]);
+
+  // 9. Quick Actions (Compact, strictly permission-filtered)
+  const quickActions = useMemo(() => {
+    return [
+      { id: 'pos', label: 'Create Sale', icon: ShoppingCart, primary: true, allowed: hasPermission('pos') },
+      { id: 'customers', label: 'Add Customer', icon: Users, allowed: hasPermission('customers') },
+      { id: 'products', label: 'Add Product', icon: Plus, allowed: hasPermission('products') },
+      { id: 'purchases', label: 'Purchase Inflow', icon: Truck, allowed: hasPermission('purchases') },
+      { id: 'emi', label: 'Collect EMI', icon: CalendarClock, allowed: hasPermission('emi') },
+      { id: 'expenses', label: 'Add Expense', icon: Receipt, allowed: hasPermission('expenses') },
+      { id: 'service', label: 'Create Service Request', icon: Wrench, allowed: hasPermission('service') },
+    ].filter((a) => a.allowed);
+  }, [hasPermission]);
+
+  // 10. Available Business Overview Tabs (strictly permission-filtered)
+  const overviewTabs = useMemo(() => {
+    const tabs: Array<{ id: OverviewTab; label: string }> = [];
+    if (canSales || canPurchases || canExpenses || canAccounting) {
+      tabs.push({ id: 'sales', label: 'Sales & Purchases' });
+    }
+    if (canInventory || canProducts) {
+      tabs.push({ id: 'inventory', label: 'Inventory & Valuation' });
+    }
+    if (canCash || canAccounting || canLedgers || canSuppliers) {
+      tabs.push({ id: 'finance', label: 'Receivables & Payables' });
+    }
+    if (canService || hasPermission('branches') || canWarranty) {
+      tabs.push({ id: 'operations', label: 'Branches & Services' });
+    }
+    return tabs;
+  }, [canSales, canPurchases, canExpenses, canAccounting, canInventory, canProducts, canCash, canLedgers, canSuppliers, canService, hasPermission, canWarranty]);
+
+  useEffect(() => {
+    if (overviewTabs.length > 0 && !overviewTabs.some((t) => t.id === overviewTab)) {
+      setOverviewTab(overviewTabs[0].id);
+    }
+  }, [overviewTabs, overviewTab]);
+
+  // 11. Unified Permission-Filtered Recent Activities Feed
   const recentActivities = useMemo(() => {
-    const acts: Array<{ id: string; type: string; title: string; subtitle: string; time: string; amount?: number; tag: string; tagColor: string }> = [];
+    const items: Array<{
+      id: string;
+      type: Exclude<ActivityFilter, 'ALL'>;
+      label: string;
+      title: string;
+      subtitle: string;
+      date: string;
+      amount?: number;
+      target: string;
+      targetId?: string;
+    }> = [];
 
-    // Sales activities
-    sales.slice(0, 5).forEach(s => {
-      acts.push({
-        id: `sale-${s.id}`,
-        type: 'SALE',
-        title: `Sale Invoice ${s.invoiceNumber}`,
-        subtitle: `${s.customerName} • ${(s.items || []).map(i => i.productName).join(', ') || 'Electronic Goods'}`,
-        time: s.date || 'Recent',
-        amount: Number(s.grandTotal),
-        tag: 'Sale',
-        tagColor: '#10b981'
+    if (canSales) {
+      validSales.slice(0, 6).forEach((s) => {
+        items.push({
+          id: `sale-${s.id}`,
+          type: 'SALE',
+          label: 'Sale',
+          title: `Invoice ${s.invoiceNumber}`,
+          subtitle: `${s.customerName} · ${(s.items || []).length} item${(s.items || []).length === 1 ? '' : 's'}`,
+          date: s.date || s.createdAt?.slice(0, 10) || '',
+          amount: Number(s.grandTotal || 0),
+          target: 'sales',
+          targetId: s.id,
+        });
       });
-    });
+    }
 
-    // EMI collections
-    emiPayments.slice(0, 3).forEach(p => {
-      const acct = emiAccounts.find(a => a.id === p.emiAccountId);
-      acts.push({
-        id: `emi-${p.id}`,
-        type: 'EMI',
-        title: `EMI Installment Collected`,
-        subtitle: `${acct?.customerName || 'Customer'} • Account #${acct?.emiNumber || 'EMI'}`,
-        time: p.paymentDate || 'Recent',
-        amount: Number(p.amount),
-        tag: 'EMI',
-        tagColor: '#008CFF'
+    if (canPurchases) {
+      (purchases || []).slice(0, 5).forEach((p) => {
+        items.push({
+          id: `po-${p.id}`,
+          type: 'PURCHASE',
+          label: 'Purchase',
+          title: `PO ${p.invoiceNumber}`,
+          subtitle: `${p.supplierName} · ${p.status}`,
+          date: p.date || p.createdAt?.slice(0, 10) || '',
+          amount: Number(p.total || 0),
+          target: 'purchases',
+          targetId: p.id,
+        });
       });
-    });
+    }
 
-    // Expenses
-    expenses.slice(0, 3).forEach(e => {
-      acts.push({
-        id: `exp-${e.id}`,
-        type: 'EXPENSE',
-        title: `Operating Expense: ${e.category}`,
-        subtitle: e.description || 'Showroom operation',
-        time: e.date || 'Recent',
-        amount: Number(e.amount),
-        tag: 'Expense',
-        tagColor: '#ef4444'
+    if (canEmi) {
+      emiPayments.slice(0, 4).forEach((p) => {
+        items.push({
+          id: `emi-${p.id}`,
+          type: 'PAYMENT',
+          label: 'EMI Payment',
+          title: `Receipt ${p.receiptNumber}`,
+          subtitle: `${p.customerName} · ${p.emiNumber}`,
+          date: p.paymentDate || '',
+          amount: Number(p.amount || 0),
+          target: 'emi',
+          targetId: p.emiAccountId,
+        });
       });
-    });
+    }
 
-    return acts.slice(0, 6);
-  }, [sales, emiPayments, emiAccounts, expenses]);
+    if (canExpenses) {
+      expenses.slice(0, 3).forEach((e) => {
+        items.push({
+          id: `exp-${e.id}`,
+          type: 'PAYMENT',
+          label: 'Expense',
+          title: e.category || 'Expense',
+          subtitle: e.description || e.voucherNumber,
+          date: e.date || '',
+          amount: Number(e.amount || 0),
+          target: 'expenses',
+        });
+      });
+    }
 
-  return (
-    <div className="dash-root" style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '2.5rem',
-      paddingBottom: '3rem',
-      fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
-    }}>
+    if (canInventory) {
+      (inventoryTransactions || []).slice(0, 4).forEach((tx) => {
+        const sign = tx.quantity > 0 ? `+${tx.quantity}` : `${tx.quantity}`;
+        items.push({
+          id: `stk-${tx.id}`,
+          type: 'STOCK',
+          label: 'Stock',
+          title: `${tx.productName} (${sign})`,
+          subtitle: `${tx.type} · Closing: ${tx.closingStock}`,
+          date: tx.date || '',
+          target: 'inventory',
+        });
+      });
+    }
 
-      {/* =========================================================================
-          SECTION 4: HERO SECTION (Electric Blue to Dark Navy Gradient)
-          ========================================================================= */}
-      <section className="dash-hero" style={{
-        position: 'relative',
-        borderRadius: '24px',
-        background: 'linear-gradient(135deg, #002B5B 0%, #0052A3 50%, #008CFF 100%)',
-        color: '#ffffff',
-        padding: 'clamp(1.5rem, 4vw, 3rem) clamp(1rem, 3vw, 2.5rem)',
-        overflow: 'hidden',
-        boxShadow: '0 20px 40px -15px rgba(0, 140, 255, 0.35)',
-        border: '1px solid rgba(255, 255, 255, 0.15)'
-      }}>
-        {/* Decorative Radial Grid Glow */}
-        <div style={{
-          position: 'absolute',
-          top: '-40%',
-          right: '-10%',
-          width: '500px',
-          height: '500px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(255,255,255,0.18) 0%, transparent 70%)',
-          pointerEvents: 'none'
-        }} />
+    if (canCustomers) {
+      customers.slice(0, 3).forEach((c) => {
+        items.push({
+          id: `cust-${c.id}`,
+          type: 'CUSTOMER',
+          label: 'Customer',
+          title: c.name,
+          subtitle: `${c.customerId} · ${c.phone}`,
+          date: (c.createdAt || '').slice(0, 10),
+          target: 'customers',
+          targetId: c.id,
+        });
+      });
+    }
 
-        <div className="dash-hero-inner" style={{
-          position: 'relative',
-          zIndex: 2,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '2rem'
-        }}>
-          {/* Top Brand Pill */}
-          <div className="dash-hero-pill" style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.6rem',
-            background: 'rgba(255, 255, 255, 0.15)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.25)',
-            padding: '0.35rem 0.95rem',
-            borderRadius: '9999px',
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            width: 'fit-content'
-          }}>
-            <Sparkles size={14} color="#38bdf8" />
-            <span>Need Electro Enterprise ERP • {selectedBranch.name}</span>
-          </div>
+    if (canService) {
+      services.slice(0, 4).forEach((srv) => {
+        items.push({
+          id: `srv-${srv.id}`,
+          type: 'SERVICE',
+          label: 'Service',
+          title: `${srv.jobCardNumber} · ${srv.deviceOrSite}`,
+          subtitle: `${srv.customerName} · ${srv.status}`,
+          date: srv.scheduledDate || (srv.createdAt || '').slice(0, 10),
+          amount: Number(srv.totalBill || 0) || undefined,
+          target: 'service',
+          targetId: srv.id,
+        });
+      });
+    }
 
-          {/* Hero Main Headline */}
-          <div style={{ maxWidth: '820px' }}>
-            <h1 className="dash-hero-title" style={{
-              fontSize: 'clamp(1.5rem, 5vw, 3rem)',
-              fontWeight: 900,
-              lineHeight: 1.18,
-              letterSpacing: '-0.025em',
-              margin: '0 0 0.85rem 0',
-              color: '#ffffff'
-            }}>
-              Welcome to <span style={{ color: '#67e8f9' }}>NEED ELECTRO</span> ERP
-            </h1>
-            <p className="dash-hero-subtitle" style={{
-              fontSize: 'clamp(0.95rem, 2.5vw, 1.1rem)',
-              lineHeight: 1.6,
-              color: 'rgba(255, 255, 255, 0.9)',
-              margin: 0,
-              fontWeight: 400
-            }}>
-              <strong>Powering smarter business management.</strong> Monitor your sales, revenue, inventory, services, EMI, customers, finance and business performance from one intelligent platform.
-            </p>
-          </div>
+    return items.sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 16);
+  }, [
+    canSales,
+    validSales,
+    canPurchases,
+    purchases,
+    canEmi,
+    emiPayments,
+    canExpenses,
+    expenses,
+    canInventory,
+    inventoryTransactions,
+    canCustomers,
+    customers,
+    canService,
+    services,
+  ]);
 
-          {/* Today's Business Dynamic Strip */}
-          <div className="dash-hero-strip" style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-            gap: '1.25rem',
-            background: 'rgba(7, 18, 38, 0.45)',
-            backdropFilter: 'blur(16px)',
-            border: '1px solid rgba(255, 255, 255, 0.15)',
-            borderRadius: '18px',
-            padding: '1.25rem clamp(0.85rem, 2.5vw, 1.75rem)'
-          }}>
-            <div className="dash-hero-metric">
-              <span className="dash-hero-metric-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Today's Business Sales
-              </span>
-              <div className="dash-hero-metric-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#ffffff', marginTop: '0.2rem' }}>
-                ৳{todaySales.toLocaleString()}
-              </div>
-              <div className="dash-hero-metric-sub" style={{ fontSize: '0.78rem', color: '#86efac', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <CheckCircle2 size={13} /> Paid: ৳{todayCollected.toLocaleString()}
-              </div>
-            </div>
+  const filteredActivities =
+    activityFilter === 'ALL'
+      ? recentActivities
+      : recentActivities.filter((a) => a.type === activityFilter);
 
-            <div className="dash-hero-metric">
-              <span className="dash-hero-metric-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Today's Orders & Invoices
-              </span>
-              <div className="dash-hero-metric-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#ffffff', marginTop: '0.2rem' }}>
-                {todaySalesList.length} <span className="dash-hero-metric-unit" style={{ fontSize: '1rem', fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>Invoices</span>
-              </div>
-              <div className="dash-hero-metric-sub" style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
-                Commercial retail & showroom
-              </div>
-            </div>
+  const visibleWidgets = layoutPrefs.order.filter((id) => !layoutPrefs.hidden.includes(id));
 
-            <div
-              className="dash-hero-metric dash-hero-metric-cash"
-              onClick={() => onNavigate('cash_management')}
-              style={{ cursor: 'pointer', transition: 'transform 0.15s ease' }}
-              title="Open Cash Management System"
-            >
-              <span className="dash-hero-metric-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span>Cash Position (Available)</span>
-                <span style={{ fontSize: '0.7rem', color: '#fef08a' }}>Ledger →</span>
-              </span>
-              <div className="dash-hero-metric-val" style={{ fontSize: '1.9rem', fontWeight: 900, color: '#fef08a', marginTop: '0.2rem' }}>
-                ৳{totalCashBalance.toLocaleString()}
-              </div>
-              <div className="dash-hero-metric-sub" style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
-                ৳{physicalCashBalance.toLocaleString()} drawer • ৳{digitalBankBalance.toLocaleString()} bank/digital
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 5: HERO QUICK ACTIONS
-          ========================================================================= */}
-      <section className="dash-quick-section" style={{ marginTop: '-0.75rem' }}>
-        <div className="dash-quick-actions" style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.85rem',
-          flexWrap: 'wrap'
-        }}>
-          {(!hasPermission || hasPermission('pos')) && (
-            <button
-              onClick={() => onNavigate('pos')}
-              className="btn"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                background: 'linear-gradient(135deg, #008CFF 0%, #0066CC 100%)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '0.75rem 1.4rem',
-                fontSize: '0.92rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(0, 140, 255, 0.35)',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <ShoppingCart size={16} />
-              <span>Create Sale</span>
-            </button>
-          )}
-
-          {(!hasPermission || hasPermission('customers')) && (
-            <button
-              onClick={() => onNavigate('customers')}
-              className="btn btn-secondary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                borderRadius: '12px',
-                padding: '0.75rem 1.3rem',
-                fontSize: '0.92rem',
-                fontWeight: 600
-              }}
-            >
-              <Users size={16} color="var(--brand-primary)" />
-              <span>Add Customer</span>
-            </button>
-          )}
-
-          {(!hasPermission || hasPermission('products')) && (
-            <button
-              onClick={() => onNavigate('products')}
-              className="btn btn-secondary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                borderRadius: '12px',
-                padding: '0.75rem 1.3rem',
-                fontSize: '0.92rem',
-                fontWeight: 600
-              }}
-            >
-              <Boxes size={16} color="#10b981" />
-              <span>Add Product</span>
-            </button>
-          )}
-
-          {(!hasPermission || hasPermission('emi')) && (
-            <button
-              onClick={() => onNavigate('emi')}
-              className="btn btn-secondary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                borderRadius: '12px',
-                padding: '0.75rem 1.3rem',
-                fontSize: '0.92rem',
-                fontWeight: 600
-              }}
-            >
-              <CalendarClock size={16} color="#f59e0b" />
-              <span>Collect EMI</span>
-            </button>
-          )}
-
-          {(!hasPermission || hasPermission('expenses')) && (
-            <button
-              onClick={() => onNavigate('expenses')}
-              className="btn btn-secondary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                borderRadius: '12px',
-                padding: '0.75rem 1.3rem',
-                fontSize: '0.92rem',
-                fontWeight: 600
-              }}
-            >
-              <Receipt size={16} color="#ef4444" />
-              <span>Add Expense</span>
-            </button>
-          )}
-
-          {(!hasPermission || hasPermission('service')) && (
-            <button
-              onClick={() => onNavigate('service')}
-              className="btn btn-secondary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                borderRadius: '12px',
-                padding: '0.75rem 1.3rem',
-                fontSize: '0.92rem',
-                fontWeight: 600
-              }}
-            >
-              <Wrench size={16} color="#8b5cf6" />
-              <span>New Service</span>
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 16: BUSINESS ALERTS ("Attention Required")
-          ========================================================================= */}
-      {(overdueEmiAccounts.length > 0 || lowStockProducts.length > 0 || dueSalesList.length > 0 || pendingServices.length > 0) && (
-        <section style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '20px',
-          padding: '1.5rem 1.75rem',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 10px #ef4444' }} />
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>Attention Required</h3>
-            </div>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Real-time operational alerts
+  const renderWidget = (widgetId: WidgetId) => {
+    if (widgetId === 'quickActions') {
+      if (quickActions.length === 0) return null;
+      return (
+        <section key="quickActions" className="ne-dash-card" style={{ padding: '0.85rem 1rem' }} aria-label="Quick Actions">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              Quick Actions
             </span>
+            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Authorized daily operations</span>
           </div>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '1rem'
-          }}>
-            {overdueEmiAccounts.length > 0 && (
-              <div 
-                onClick={() => onNavigate('emi')}
-                style={{
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
-                  borderRadius: '14px',
-                  padding: '1rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', padding: '0.6rem', borderRadius: '10px' }}>
-                    <AlertCircle size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                      {overdueEmiAccounts.length} Overdue EMI Accounts
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#ef4444', fontWeight: 600 }}>
-                      Requires customer follow-up
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} color="#ef4444" />
-              </div>
-            )}
-
-            {lowStockProducts.length > 0 && (
-              <div 
-                onClick={() => onNavigate('products')}
-                style={{
-                  background: 'rgba(245, 158, 11, 0.08)',
-                  border: '1px solid rgba(245, 158, 11, 0.25)',
-                  borderRadius: '14px',
-                  padding: '1rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', padding: '0.6rem', borderRadius: '10px' }}>
-                    <Boxes size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                      {lowStockProducts.length} Products Low in Stock
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#f59e0b', fontWeight: 600 }}>
-                      Re-order threshold reached
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} color="#f59e0b" />
-              </div>
-            )}
-
-            {dueSalesList.length > 0 && (
-              <div 
-                onClick={() => onNavigate('sales')}
-                style={{
-                  background: 'rgba(0, 140, 255, 0.08)',
-                  border: '1px solid rgba(0, 140, 255, 0.25)',
-                  borderRadius: '14px',
-                  padding: '1rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div style={{ background: 'rgba(0, 140, 255, 0.15)', color: '#008CFF', padding: '0.6rem', borderRadius: '10px' }}>
-                    <Receipt size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                      {dueSalesList.length} Customer Invoices with Due
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#008CFF', fontWeight: 600 }}>
-                      ৳{customerDirectDue.toLocaleString()} uncollected
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} color="#008CFF" />
-              </div>
-            )}
-
-            {pendingServices.length > 0 && (
-              <div 
-                onClick={() => onNavigate('service')}
-                style={{
-                  background: 'rgba(139, 92, 246, 0.08)',
-                  border: '1px solid rgba(139, 92, 246, 0.25)',
-                  borderRadius: '14px',
-                  padding: '1rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div style={{ background: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6', padding: '0.6rem', borderRadius: '10px' }}>
-                    <Wrench size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                      {pendingServices.length} Pending Service Jobs
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#8b5cf6', fontWeight: 600 }}>
-                      Technician workshop queue
-                    </div>
-                  </div>
-                </div>
-                <ChevronRight size={16} color="#8b5cf6" />
-              </div>
-            )}
+          <div className="ne-dash-quick-grid">
+            {quickActions.map((act) => {
+              const Icon = act.icon;
+              return (
+                <button
+                  key={act.id}
+                  type="button"
+                  onClick={() => onNavigate(act.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.55rem 0.7rem',
+                    borderRadius: '9px',
+                    border: act.primary ? '1px solid #008CFF' : '1px solid var(--border-color)',
+                    background: act.primary ? '#008CFF' : 'var(--bg-card-muted)',
+                    color: act.primary ? '#ffffff' : 'var(--text-primary)',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    minHeight: '40px',
+                    transition: 'border-color 140ms ease, background 140ms ease',
+                  }}
+                >
+                  <Icon size={15} color={act.primary ? '#ffffff' : '#008CFF'} style={{ flexShrink: 0 }} />
+                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {act.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
-      )}
+      );
+    }
 
-      {/* =========================================================================
-          SECTION 6: BUSINESS AT A GLANCE ("Everything Your Business Needs, In One Place")
-          ========================================================================= */}
-      <section>
-        <div style={{ marginBottom: '1.25rem' }}>
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Enterprise Metrics
-          </span>
-          <h2 style={{ fontSize: '1.65rem', fontWeight: 900, margin: '0.2rem 0 0.4rem 0', color: 'var(--text-primary)' }}>
-            Everything Your Business Needs, In One Place
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', margin: 0 }}>
-            Real-time status across commercial sales, inventory, customers, technical service, and financing.
-          </p>
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '1.25rem'
-        }}>
-          {/* Card 1: Sales */}
-          <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Commercial Sales</span>
-                <div style={{ background: 'rgba(0, 140, 255, 0.12)', color: '#008CFF', padding: '0.5rem', borderRadius: '10px' }}>
-                  <ShoppingCart size={18} />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)' }}>
-                ৳{monthSales.toLocaleString()}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                This Month ({monthSalesList.length} invoices) • Today: ৳{todaySales.toLocaleString()}
-              </div>
-            </div>
-            <button
-              onClick={() => onNavigate('sales')}
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: 'var(--brand-primary)', fontWeight: 700 }}
-            >
-              <span>View Details</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          {/* Card 2: Products & Inventory */}
-          <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Products & Stock</span>
-                <div style={{ background: 'rgba(16, 185, 129, 0.12)', color: '#10b981', padding: '0.5rem', borderRadius: '10px' }}>
-                  <Boxes size={18} />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)' }}>
-                {products.length} <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)' }}>Items</span>
-              </div>
-              <div style={{ fontSize: '0.8rem', color: lowStockProducts.length > 0 ? '#f59e0b' : 'var(--text-muted)', marginTop: '0.35rem' }}>
-                {lowStockProducts.length > 0 ? `${lowStockProducts.length} items low stock` : 'Healthy stock levels'} • ৳{totalStockValue.toLocaleString()} val
-              </div>
-            </div>
-            <button
-              onClick={() => onNavigate('products')}
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: '#10b981', fontWeight: 700 }}
-            >
-              <span>View Details</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          {/* Card 3: Customers */}
-          <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Customers & CRM</span>
-                <div style={{ background: 'rgba(139, 92, 246, 0.12)', color: '#8b5cf6', padding: '0.5rem', borderRadius: '10px' }}>
-                  <Users size={18} />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)' }}>
-                {customers.length} <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)' }}>Clients</span>
-              </div>
-              <div style={{ fontSize: '0.8rem', color: customerDirectDue > 0 ? '#f59e0b' : 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Receivables: ৳{customerDirectDue.toLocaleString()} uncollected
-              </div>
-            </div>
-            <button
-              onClick={() => onNavigate('customers')}
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: '#8b5cf6', fontWeight: 700 }}
-            >
-              <span>View Details</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          {/* Card 4: Services */}
-          <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Workshop Services</span>
-                <div style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b', padding: '0.5rem', borderRadius: '10px' }}>
-                  <Wrench size={18} />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)' }}>
-                {pendingServices.length} <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)' }}>Active</span>
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                {completedServices.length} completed • Electrical & Laptop repairs
-              </div>
-            </div>
-            <button
-              onClick={() => onNavigate('service')}
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: '#f59e0b', fontWeight: 700 }}
-            >
-              <span>View Details</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          {/* Card 5: EMI */}
-          <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Laptop EMI</span>
-                <div style={{ background: 'rgba(236, 72, 153, 0.12)', color: '#ec4899', padding: '0.5rem', borderRadius: '10px' }}>
-                  <CalendarClock size={18} />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)' }}>
-                {activeEmiAccounts.length} <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)' }}>Contracts</span>
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Outstanding: ৳{totalPendingEmi.toLocaleString()} • Month coll: ৳{monthEmiCollection.toLocaleString()}
-              </div>
-            </div>
-            <button
-              onClick={() => onNavigate('emi')}
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: '#ec4899', fontWeight: 700 }}
-            >
-              <span>View Details</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          {/* Card 6: Finance */}
-          {canViewFinance && (
-            <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Monthly Net Profit</span>
-                  <div style={{ background: 'rgba(16, 185, 129, 0.12)', color: '#10b981', padding: '0.5rem', borderRadius: '10px' }}>
-                    <TrendingUp size={18} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 900, color: monthNetProfit >= 0 ? '#10b981' : '#ef4444' }}>
-                  ৳{monthNetProfit.toLocaleString()}
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                  Gross: ৳{monthGrossProfit.toLocaleString()} • Exp: ৳{monthExpenses.toLocaleString()}
-                </div>
-              </div>
-              <button
-                onClick={() => onNavigate('reports')}
-                className="btn btn-ghost btn-sm"
-                style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: '#10b981', fontWeight: 700 }}
-              >
-                <span>View Details</span>
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          )}
-
-          {/* Card 7: Cash Available */}
-          <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Current Cash</span>
-                <div style={{ background: 'rgba(0, 140, 255, 0.12)', color: '#008CFF', padding: '0.5rem', borderRadius: '10px' }}>
-                  <Wallet size={18} />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: '#008CFF' }}>
-                ৳{totalCashBalance.toLocaleString()}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Across Cash & Bank Accounts
-              </div>
-            </div>
-            <button
-              onClick={() => onNavigate('cash_management')}
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: '#008CFF', fontWeight: 700 }}
-            >
-              <span>View Details</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          {/* Card 8: Investment */}
-          {canViewInvestments && (
-            <div className="erp-card" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Capital Investments</span>
-                  <div style={{ background: 'rgba(168, 85, 247, 0.12)', color: '#a855f7', padding: '0.5rem', borderRadius: '10px' }}>
-                    <Landmark size={18} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)' }}>
-                  ৳{totalInvestments.toLocaleString()}
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                  {investments.length} Active Investors recorded
-                </div>
-              </div>
-              <button
-                onClick={() => onNavigate('accounting')}
-                className="btn btn-ghost btn-sm"
-                style={{ marginTop: '1.25rem', width: '100%', justifyContent: 'space-between', color: '#a855f7', fontWeight: 700 }}
-              >
-                <span>View Details</span>
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 6B: CASH & LIQUIDITY COMMAND CENTER (SECTION 31 INTEGRATION)
-          ========================================================================= */}
-      <section style={{
-        background: 'linear-gradient(135deg, rgba(9, 17, 34, 0.9) 0%, rgba(13, 27, 42, 0.95) 100%)',
-        borderRadius: '20px',
-        padding: '1.75rem 2rem',
-        border: '1px solid rgba(0, 140, 255, 0.25)',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, rgba(0, 140, 255, 0.2), rgba(16, 185, 129, 0.2))',
+    if (widgetId === 'businessOverview') {
+      if (overviewTabs.length === 0) return null;
+      return (
+        <section key="businessOverview" className="ne-dash-card" style={{ padding: '1rem 1.15rem' }} aria-label="Business Overview">
+          <div
+            style={{
               display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
-              justifyContent: 'center',
-              color: '#008CFF',
-              border: '1px solid rgba(0, 140, 255, 0.3)'
-            }}>
-              <Wallet size={22} />
-            </div>
+              justifyContent: 'space-between',
+              gap: '0.65rem',
+              paddingBottom: '0.75rem',
+              marginBottom: '0.85rem',
+              borderBottom: '1px solid var(--border-subtle)',
+            }}
+          >
             <div>
-              <h2 style={{ fontSize: '1.4rem', fontWeight: 900, margin: 0, color: '#f8fafc' }}>
-                Cash Management & Liquidity Position
+              <h2 style={{ fontSize: '0.95rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <BarChart3 size={16} color="#008CFF" />
+                Business Overview
               </h2>
-              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Real-time transactional cash flow tracking. Click any figure to inspect underlying ledger records.
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => onNavigate('cash_management')}
-            className="btn"
-            style={{
-              background: 'linear-gradient(135deg, #008CFF 0%, #0066CC 100%)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '10px',
-              padding: '0.55rem 1.15rem',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem'
-            }}
-          >
-            <span>Open Cash Control Center</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
-
-        {/* 5-Card Cash Performance Strip */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '1rem',
-          marginBottom: '1.5rem'
-        }}>
-          {/* Physical Cash */}
-          <div 
-            onClick={() => onNavigate('cash_management')}
-            style={{
-              background: 'rgba(0, 0, 0, 0.3)',
-              borderRadius: '14px',
-              padding: '1.15rem',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              cursor: 'pointer',
-              transition: 'transform 0.15s ease'
-            }}
-          >
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Physical Cash in Hand
-            </span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#10b981', marginTop: '0.2rem' }}>
-              ৳{physicalCashBalance.toLocaleString()}
-            </div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Showroom counter vault
-            </span>
-          </div>
-
-          {/* Today's Cash In */}
-          <div 
-            onClick={() => onNavigate('cash_management')}
-            style={{
-              background: 'rgba(0, 0, 0, 0.3)',
-              borderRadius: '14px',
-              padding: '1.15rem',
-              border: '1px solid rgba(0, 140, 255, 0.3)',
-              cursor: 'pointer',
-              transition: 'transform 0.15s ease'
-            }}
-          >
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#008CFF', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Today's Cash Inflow
-            </span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#008CFF', marginTop: '0.2rem' }}>
-              +৳{todayCashInflow.toLocaleString()}
-            </div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Sales & dues collected today
-            </span>
-          </div>
-
-          {/* Today's Cash Out */}
-          <div 
-            onClick={() => onNavigate('cash_management')}
-            style={{
-              background: 'rgba(0, 0, 0, 0.3)',
-              borderRadius: '14px',
-              padding: '1.15rem',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              cursor: 'pointer',
-              transition: 'transform 0.15s ease'
-            }}
-          >
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Today's Cash Outflow
-            </span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#ef4444', marginTop: '0.2rem' }}>
-              -৳{todayCashOutflow.toLocaleString()}
-            </div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Cash expenses & payouts
-            </span>
-          </div>
-
-          {/* Today's Net Cash Movement */}
-          <div 
-            onClick={() => onNavigate('cash_management')}
-            style={{
-              background: 'rgba(0, 0, 0, 0.3)',
-              borderRadius: '14px',
-              padding: '1.15rem',
-              border: `1px solid ${todayNetCash >= 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-              cursor: 'pointer',
-              transition: 'transform 0.15s ease'
-            }}
-          >
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: todayNetCash >= 0 ? '#10b981' : '#ef4444', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Today's Net Movement
-            </span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: todayNetCash >= 0 ? '#10b981' : '#ef4444', marginTop: '0.2rem' }}>
-              {todayNetCash >= 0 ? '+' : ''}৳{todayNetCash.toLocaleString()}
-            </div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Net cash change today
-            </span>
-          </div>
-
-          {/* Total Liquid Funds */}
-          <div 
-            onClick={() => onNavigate('cash_management')}
-            style={{
-              background: 'rgba(0, 0, 0, 0.3)',
-              borderRadius: '14px',
-              padding: '1.15rem',
-              border: '1px solid rgba(254, 240, 138, 0.3)',
-              cursor: 'pointer',
-              transition: 'transform 0.15s ease'
-            }}
-          >
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#fef08a', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Total Business Liquidity
-            </span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#fef08a', marginTop: '0.2rem' }}>
-              ৳{totalCashBalance.toLocaleString()}
-            </div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Physical cash + bank balances
-            </span>
-          </div>
-        </div>
-
-        {/* Breakdown Dual Cards: Payment Methods + Branch Cash */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: '1.25rem'
-        }}>
-          {/* Payment Methods */}
-          <div style={{
-            background: 'rgba(0, 0, 0, 0.25)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '14px',
-            padding: '1.25rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#f8fafc' }}>
-                Cash by Payment Method
-              </span>
-              <button 
-                onClick={() => onNavigate('cash_management')} 
-                style={{ background: 'transparent', border: 'none', color: '#008CFF', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-              >
-                View Ledger →
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {paymentMethodBalances.map((m, idx) => (
-                <div 
-                  key={idx} 
-                  onClick={() => onNavigate('cash_management')}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid rgba(255, 255, 255, 0.04)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {m.name}
-                  </span>
-                  <span style={{ fontSize: '0.92rem', fontWeight: 800, color: m.color }}>
-                    ৳{m.amount.toLocaleString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Branch Cash */}
-          <div style={{
-            background: 'rgba(0, 0, 0, 0.25)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '14px',
-            padding: '1.25rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#f8fafc' }}>
-                Cash by Branch
-              </span>
-              <button 
-                onClick={() => onNavigate('cash_management')} 
-                style={{ background: 'transparent', border: 'none', color: '#008CFF', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Inspect Branches →
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {branchCashBalances.map((b, idx) => (
-                <div 
-                  key={idx} 
-                  onClick={() => onNavigate('cash_management')}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid rgba(255, 255, 255, 0.04)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {b.name}
-                  </span>
-                  <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#10b981' }}>
-                    ৳{b.balance.toLocaleString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 7: FEATURED BUSINESS SECTION ("One Platform. Complete Business Control.")
-          ========================================================================= */}
-      <section style={{
-        background: 'var(--bg-card)',
-        borderRadius: '24px',
-        padding: '2.5rem 2rem',
-        border: '1px solid var(--border-color)',
-        boxShadow: 'var(--shadow-sm)'
-      }}>
-        <div style={{ textAlign: 'center', maxWidth: '700px', margin: '0 auto 2.5rem' }}>
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Integrated Architecture
-          </span>
-          <h2 style={{ fontSize: '2rem', fontWeight: 900, margin: '0.3rem 0 0.6rem 0', color: 'var(--text-primary)' }}>
-            One Platform. Complete Business Control.
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', margin: 0 }}>
-            Every departmental workflow connects seamlessly into unified double-entry books and audited inventory.
-          </p>
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: '1.5rem'
-        }}>
-          {/* Module 1: Sales & POS */}
-          <div 
-            onClick={() => onNavigate('pos')}
-            style={{
-              padding: '1.75rem',
-              borderRadius: '18px',
-              background: 'var(--bg-app)',
-              border: '1px solid var(--border-color)',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #008CFF 0%, #0055b3 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.25rem' }}>
-              <ShoppingCart size={24} />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>
-              Sales & POS
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
-              High-speed barcode checkout, A4 tax invoice & 80mm POS thermal printing, cash/bKash/bank split payments, and customer due management.
-            </p>
-            <span style={{ color: 'var(--brand-primary)', fontSize: '0.85rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Launch POS Terminal <ArrowRight size={13} />
-            </span>
-          </div>
-
-          {/* Module 2: Inventory & Products */}
-          <div 
-            onClick={() => onNavigate('inventory')}
-            style={{
-              padding: '1.75rem',
-              borderRadius: '18px',
-              background: 'var(--bg-app)',
-              border: '1px solid var(--border-color)',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.25rem' }}>
-              <Boxes size={24} />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>
-              Inventory & Products
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
-              Serialized IMEI and barcode stock tracking, automated re-order alerts, warranty management, and supplier purchasing ledger.
-            </p>
-            <span style={{ color: '#10b981', fontSize: '0.85rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Inspect Inventory <ArrowRight size={13} />
-            </span>
-          </div>
-
-          {/* Module 3: Laptop EMI */}
-          <div 
-            onClick={() => onNavigate('emi')}
-            style={{
-              padding: '1.75rem',
-              borderRadius: '18px',
-              background: 'var(--bg-app)',
-              border: '1px solid var(--border-color)',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.25rem' }}>
-              <CalendarClock size={24} />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>
-              Laptop EMI
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
-              Automated installment payment schedules, penalty calculations, guarantor records, SMS alerts, and legal contract generation.
-            </p>
-            <span style={{ color: '#f59e0b', fontSize: '0.85rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Manage EMI Contracts <ArrowRight size={13} />
-            </span>
-          </div>
-
-          {/* Module 4: Electrical Services */}
-          <div 
-            onClick={() => onNavigate('service')}
-            style={{
-              padding: '1.75rem',
-              borderRadius: '18px',
-              background: 'var(--bg-app)',
-              border: '1px solid var(--border-color)',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.25rem' }}>
-              <Wrench size={24} />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>
-              Electrical Services
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
-              Commercial electrical maintenance, CCTV installation, smart home automation, technician dispatch, and service job billing.
-            </p>
-            <span style={{ color: '#8b5cf6', fontSize: '0.85rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              View Service Queue <ArrowRight size={13} />
-            </span>
-          </div>
-
-          {/* Module 5: Accounting */}
-          <div 
-            onClick={() => onNavigate('accounting')}
-            style={{
-              padding: '1.75rem',
-              borderRadius: '18px',
-              background: 'var(--bg-app)',
-              border: '1px solid var(--border-color)',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #ec4899 0%, #be185d 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.25rem' }}>
-              <Receipt size={24} />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>
-              Accounting & Cash
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
-              Double-entry ledgers, expense categorization, financial accounts liquidity, capital investments, and audited profit & loss.
-            </p>
-            <span style={{ color: '#ec4899', fontSize: '0.85rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Accounting Overview <ArrowRight size={13} />
-            </span>
-          </div>
-
-          {/* Module 6: Customer CRM */}
-          <div 
-            onClick={() => onNavigate('customers')}
-            style={{
-              padding: '1.75rem',
-              borderRadius: '18px',
-              background: 'var(--bg-app)',
-              border: '1px solid var(--border-color)',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.25rem' }}>
-              <Users size={24} />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>
-              Customer Management
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
-              Corporate & retail customer profiles, credit limit enforcement, ledger statement exports, and payment collection receipts.
-            </p>
-            <span style={{ color: '#06b6d4', fontSize: '0.85rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Client Directory <ArrowRight size={13} />
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 8: LIVE BUSINESS STATISTICS & SECTION 10: CURRENT CASH
-          ========================================================================= */}
-      <section>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '1.5rem'
-        }}>
-          {/* Highlight Cash Card */}
-          <div style={{
-            gridColumn: 'span 2',
-            background: 'linear-gradient(135deg, #001f44 0%, #003366 100%)',
-            borderRadius: '20px',
-            padding: '2rem',
-            color: '#ffffff',
-            border: '1px solid rgba(0, 140, 255, 0.3)',
-            boxShadow: '0 10px 25px rgba(0, 43, 91, 0.35)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Your Business, At a Glance • Cash Balance
-                </span>
-                <span className="badge badge-success" style={{ background: '#10b981', color: '#ffffff', fontWeight: 700 }}>
-                  Audited Liquidity
-                </span>
-              </div>
-              <div style={{ fontSize: 'clamp(2rem, 3.5vw, 2.75rem)', fontWeight: 900, color: '#fef08a' }}>
-                ৳{totalCashBalance.toLocaleString()}
-              </div>
-              <p style={{ color: '#cbd5e1', fontSize: '0.9rem', margin: '0.5rem 0 1.5rem 0' }}>
-                Total liquid capital available in Moulvibazar showroom cash and connected official bank accounts.
+              <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+                Trends, stock valuation, receivables, payables &amp; branch performance
               </p>
             </div>
 
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-              gap: '1rem',
-              borderTop: '1px solid rgba(255, 255, 255, 0.12)',
-              paddingTop: '1.25rem',
-              marginBottom: '1.25rem'
-            }}>
-              <div>
-                <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Cash in Hand</span>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff', marginTop: '2px' }}>
-                  ৳{(Number(mainCashDrawer?.balance) || 0).toLocaleString()}
-                </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {/* Overview Sub-Tabs */}
+              <div style={{ display: 'flex', gap: '3px', background: 'var(--bg-card-muted)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                {overviewTabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setOverviewTab(t.id)}
+                    style={{
+                      padding: '0.3rem 0.65rem',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: overviewTab === t.id ? 'var(--bg-card)' : 'transparent',
+                      color: overviewTab === t.id ? 'var(--text-primary)' : 'var(--text-muted)',
+                      fontWeight: overviewTab === t.id ? 700 : 600,
+                      fontSize: '0.74rem',
+                      cursor: 'pointer',
+                      boxShadow: overviewTab === t.id ? 'var(--shadow-sm)' : 'none',
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
-              <div>
-                <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Today's Total Inflow</span>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#86efac', marginTop: '2px' }}>
-                  +৳{totalTodayCashInflow.toLocaleString()}
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Today's Expenses</span>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fca5a5', marginTop: '2px' }}>
-                  -৳{expenses.filter(e => e.date === todayStr).reduce((sum, e) => sum + Number(e.amount), 0).toLocaleString()}
-                </div>
-              </div>
-            </div>
 
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => onNavigate('cash_management')}
-                className="btn"
-                style={{
-                  background: 'linear-gradient(135deg, #008CFF 0%, #0066CC 100%)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '10px',
-                  fontWeight: 700,
-                  padding: '0.65rem 1.4rem'
-                }}
-              >
-                View Cash Management →
-              </button>
+              {overviewTab === 'sales' && (
+                <div style={{ display: 'flex', gap: '2px', background: 'var(--bg-card-muted)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                  {(['7D', '30D', '3M', '6M', '1Y'] as const).map((tf) => (
+                    <button
+                      key={tf}
+                      type="button"
+                      onClick={() => setPerfTimeframe(tf)}
+                      style={{
+                        padding: '0.28rem 0.5rem',
+                        borderRadius: '5px',
+                        border: 'none',
+                        background: perfTimeframe === tf ? '#008CFF' : 'transparent',
+                        color: perfTimeframe === tf ? '#ffffff' : 'var(--text-muted)',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {tf}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Monthly Performance Live Stats Card */}
-          <div className="erp-card" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          {/* TAB 1: SALES, REVENUE & PURCHASES */}
+          {overviewTab === 'sales' && (
             <div>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Monthly Financial Summary
-              </span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Monthly Revenue</span>
-                  <span style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)' }}>৳{monthSales.toLocaleString()}</span>
+              <div style={{ height: '250px', width: '100%' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendChartData} margin={{ top: 8, right: 10, left: -12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="neSalesGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#008CFF" stopOpacity={0.25} />
+                        <stop offset="95%" stopColor="#008CFF" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} />
+                    <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={11} tickLine={false} />
+                    <YAxis
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      tickLine={false}
+                      tickFormatter={(v) => formatCompactBDT(Number(v))}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--bg-card)',
+                        borderColor: 'var(--border-color)',
+                        borderRadius: '10px',
+                        fontSize: '0.78rem',
+                      }}
+                      formatter={(val: any) => [`৳${Number(val).toLocaleString()}`, '']}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '0.75rem' }} />
+                    {canSales && (
+                      <Area
+                        type="monotone"
+                        dataKey="sales"
+                        name="Sales Revenue"
+                        stroke="#008CFF"
+                        strokeWidth={2.2}
+                        fill="url(#neSalesGrad)"
+                      />
+                    )}
+                    {canPurchases && (
+                      <Area
+                        type="monotone"
+                        dataKey="purchases"
+                        name="Purchases"
+                        stroke="#002B5B"
+                        strokeWidth={1.8}
+                        fillOpacity={0}
+                      />
+                    )}
+                    {canExpenses && (
+                      <Area
+                        type="monotone"
+                        dataKey="expenses"
+                        name="Expenses"
+                        stroke="#ef4444"
+                        strokeWidth={1.5}
+                        fillOpacity={0}
+                      />
+                    )}
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: INVENTORY DISTRIBUTION & STOCK VALUATION */}
+          {overviewTab === 'inventory' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div className="ne-dash-overview-stats">
+                <div style={{ background: 'var(--bg-card-muted)', padding: '0.7rem 0.85rem', borderRadius: '9px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Cost Valuation</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }}>
+                    {formatCompactBDT(totalStockCostValue)}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Monthly Expenses</span>
-                  <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#ef4444' }}>৳{monthExpenses.toLocaleString()}</span>
+                <div style={{ background: 'var(--bg-card-muted)', padding: '0.7rem 0.85rem', borderRadius: '9px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Retail Value</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#008CFF', marginTop: '2px' }}>
+                    {formatCompactBDT(totalStockRetailValue)}
+                  </div>
                 </div>
-                {canViewFinance && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px dashed var(--border-color)', paddingTop: '0.75rem' }}>
-                    <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.95rem' }}>Net Profit</span>
-                    <span style={{ fontWeight: 900, fontSize: '1.25rem', color: monthNetProfit >= 0 ? '#10b981' : '#ef4444' }}>
-                      ৳{monthNetProfit.toLocaleString()}
-                    </span>
+                <div style={{ background: 'var(--bg-card-muted)', padding: '0.7rem 0.85rem', borderRadius: '9px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Available Units</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }}>
+                    {totalAvailableUnits.toLocaleString()}
+                  </div>
+                </div>
+                <div style={{ background: 'var(--bg-card-muted)', padding: '0.7rem 0.85rem', borderRadius: '9px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Low / Out SKUs</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: lowStockProducts.length + outOfStockProducts.length > 0 ? '#d97706' : '#10b981', marginTop: '2px' }}>
+                    {lowStockProducts.length} / {outOfStockProducts.length}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {inventoryByCategory.map((cat) => {
+                  const maxVal = Math.max(1, inventoryByCategory[0]?.value || 1);
+                  const pct = Math.max(4, Math.round((cat.value / maxVal) * 100));
+                  return (
+                    <div key={cat.name}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', marginBottom: '3px', gap: '0.5rem' }}>
+                        <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {cat.name} <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({cat.count} SKUs)</span>
+                        </span>
+                        <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                          {cat.units.toLocaleString()} units · <strong>৳{Math.round(cat.value).toLocaleString()}</strong>
+                        </span>
+                      </div>
+                      <div style={{ height: '7px', background: 'var(--bg-card-muted)', borderRadius: '999px', overflow: 'hidden' }}>
+                        <div style={{ width: `${pct}%`, height: '100%', background: '#008CFF', borderRadius: '999px' }} />
+                      </div>
+                    </div>
+                  );
+                })}
+                {inventoryByCategory.length === 0 && (
+                  <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    No inventory products recorded yet.
                   </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem' }}>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Active Customers</span>
-                  <span style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)' }}>{customers.length}</span>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: RECEIVABLES, PAYABLES & CASH LIQUIDITY */}
+          {overviewTab === 'finance' && (
+            <div className="ne-dash-two-col">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(canLedgers ? 'ledgers' : 'customers')}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-card-muted)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Outstanding Receivables</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                      Direct Due ৳{Math.round(customerDirectDue).toLocaleString()} + EMI ৳{Math.round(totalPendingEmi).toLocaleString()}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#008CFF' }}>
+                    ৳{customerOutstanding.toLocaleString()}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate(canSuppliers ? 'suppliers' : 'ledgers')}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-card-muted)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Outstanding Payables</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                      Across {suppliers.length} registered suppliers
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: supplierPayables > 0 ? '#d97706' : '#10b981' }}>
+                    ৳{Math.round(supplierPayables).toLocaleString()}
+                  </div>
+                </button>
+              </div>
+
+              <div style={{ background: 'var(--bg-card-muted)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-primary)' }}>Cash &amp; Bank Accounts</span>
+                  {canCash && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('cash_management')}
+                      style={{ background: 'none', border: 'none', color: '#008CFF', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Ledger →
+                    </button>
+                  )}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Catalog Products</span>
-                  <span style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)' }}>{products.length}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  {paymentMethodBalances.map((m) => (
+                    <div key={m.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                      <span style={{ color: 'var(--text-secondary)' }}>{m.name}</span>
+                      <span style={{ fontWeight: 800, color: 'var(--text-primary)' }}>৳{Math.round(m.amount).toLocaleString()}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
+          )}
 
-            <button
-              onClick={() => onNavigate('reports')}
-              className="btn btn-secondary btn-sm"
-              style={{ marginTop: '1.25rem', width: '100%' }}
-            >
-              Comprehensive Reports
-            </button>
+          {/* TAB 4: BRANCH & SERVICE PERFORMANCE */}
+          {overviewTab === 'operations' && (
+            <div className="ne-dash-two-col">
+              {/* Branch Performance */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                  Branch Performance
+                </div>
+                {branchPerformance.map((b) => (
+                  <div
+                    key={b.id}
+                    onClick={() => hasPermission('branches') && onNavigate('branches')}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '9px',
+                      border: '1px solid var(--border-color)',
+                      background: 'var(--bg-card-muted)',
+                      cursor: hasPermission('branches') ? 'pointer' : 'default',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {b.name} <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>({b.code})</span>
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                        Cash Balance: ৳{Math.round(b.cashBalance).toLocaleString()}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#008CFF' }}>
+                        ৳{Math.round(b.salesTotal).toLocaleString()}
+                      </div>
+                      <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>Total Sales</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Service Performance */}
+              {canService && (
+                <div style={{ background: 'var(--bg-card-muted)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.8rem 0.9rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+                    <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-primary)' }}>Service &amp; Repair Queue</span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('service')}
+                      style={{ background: 'none', border: 'none', color: '#008CFF', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Open →
+                    </button>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', textAlign: 'center' }}>
+                    <div style={{ background: 'var(--bg-card)', padding: '0.6rem 0.4rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#d97706' }}>
+                        {services.filter((s) => s.status === 'Pending').length}
+                      </div>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Pending</div>
+                    </div>
+                    <div style={{ background: 'var(--bg-card)', padding: '0.6rem 0.4rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#008CFF' }}>
+                        {services.filter((s) => s.status === 'In Progress' || s.status === 'Assigned').length}
+                      </div>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Active</div>
+                    </div>
+                    <div style={{ background: 'var(--bg-card)', padding: '0.6rem 0.4rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#10b981' }}>
+                        {services.filter((s) => s.status === 'Completed').length}
+                      </div>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Completed</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    if (widgetId === 'recentActivities') {
+      const filters: Array<{ id: ActivityFilter; label: string }> = [
+        { id: 'ALL', label: 'All' },
+        ...(canSales ? [{ id: 'SALE' as const, label: 'Sales' }] : []),
+        ...(canPurchases ? [{ id: 'PURCHASE' as const, label: 'Purchases' }] : []),
+        ...(canEmi || canExpenses ? [{ id: 'PAYMENT' as const, label: 'Payments' }] : []),
+        ...(canInventory ? [{ id: 'STOCK' as const, label: 'Stock' }] : []),
+        ...(canCustomers ? [{ id: 'CUSTOMER' as const, label: 'Customers' }] : []),
+        ...(canService ? [{ id: 'SERVICE' as const, label: 'Services' }] : []),
+      ];
+
+      return (
+        <section key="recentActivities" className="ne-dash-card" style={{ overflow: 'hidden' }} aria-label="Recent Activities">
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              padding: '0.8rem 1rem',
+              borderBottom: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Activity size={16} color="#008CFF" />
+              <h2 style={{ fontSize: '0.92rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                Recent Activities
+              </h2>
+            </div>
+
+            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setActivityFilter(f.id)}
+                  style={{
+                    padding: '0.22rem 0.55rem',
+                    borderRadius: '6px',
+                    border: '1px solid',
+                    borderColor: activityFilter === f.id ? '#002B5B' : 'var(--border-color)',
+                    background: activityFilter === f.id ? '#002B5B' : 'transparent',
+                    color: activityFilter === f.id ? '#ffffff' : 'var(--text-secondary)',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
 
-      {/* =========================================================================
-          SECTION 9: REVENUE PERFORMANCE ANALYTICS CHART
-          ========================================================================= */}
-      <section className="erp-card" style={{ padding: '2rem' }}>
-        <div style={{
+          {filteredActivities.length === 0 ? (
+            <div style={{ padding: '1.75rem 1rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              No recent activities recorded for this filter.
+            </div>
+          ) : (
+            <div>
+              {filteredActivities.slice(0, 8).map((act) => (
+                <div
+                  key={act.id}
+                  onClick={() => onNavigate(act.target, act.targetId)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    padding: '0.68rem 1rem',
+                    borderBottom: '1px solid var(--border-subtle)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <span
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                          padding: '1px 6px',
+                          borderRadius: '5px',
+                          background: 'rgba(0, 140, 255, 0.1)',
+                          color: '#008CFF',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {act.label}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          color: 'var(--text-primary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {act.title}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '0.74rem',
+                        color: 'var(--text-muted)',
+                        marginTop: '2px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {act.subtitle}
+                    </div>
+                  </div>
+
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    {act.amount !== undefined && act.amount > 0 && (
+                      <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        ৳{Math.round(act.amount).toLocaleString()}
+                      </div>
+                    )}
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{act.date || 'Recent'}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    return null;
+  };
+
+  return (
+    <div className="ne-dash-root">
+      {/* B. COMPACT WELCOME SECTION (Information-first, no oversized decorative banner) */}
+      <section
+        className="ne-dash-card"
+        style={{
+          padding: '0.9rem 1.15rem',
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '1rem',
-          marginBottom: '1.75rem'
-        }}>
-          <div>
-            <h3 style={{ fontSize: '1.35rem', fontWeight: 900, margin: '0 0 0.3rem 0', color: 'var(--text-primary)' }}>
-              Business Performance
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: 0 }}>
-              Track how NEED ELECTRO is growing across revenue, expenses, and operating margins.
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.35rem', background: 'var(--bg-card-muted)', padding: '0.25rem', borderRadius: '10px' }}>
-            {(['7D', '30D', '3M', '6M', '1Y'] as const).map(tf => (
-              <button
-                key={tf}
-                onClick={() => setPerfTimeframe(tf)}
-                style={{
-                  background: perfTimeframe === tf ? 'var(--brand-primary)' : 'transparent',
-                  color: perfTimeframe === tf ? '#ffffff' : 'var(--text-secondary)',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '0.4rem 0.85rem',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {tf}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ height: '320px', width: '100%' }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={performanceChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#008CFF" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#008CFF" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} />
-              <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} tickLine={false} />
-              <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} tickFormatter={v => `৳${(v/1000).toFixed(0)}k`} />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: 'var(--bg-card)', 
-                  borderColor: 'var(--border-color)', 
-                  borderRadius: '12px',
-                  boxShadow: 'var(--shadow-lg)'
-                }}
-                formatter={(val: any) => [`৳${Number(val).toLocaleString()}`, '']}
-              />
-              <Legend />
-              <Area type="monotone" dataKey="revenue" name="Sales Revenue" stroke="#008CFF" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRevenue)" />
-              <Area type="monotone" dataKey="profit" name="Net Margin" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorProfit)" />
-              <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#ef4444" strokeWidth={1.5} fillOpacity={0} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 11: PRODUCT & INVENTORY SHOWCASE
-          ========================================================================= */}
-      <section>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-          <div>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Stock Catalog
-            </span>
-            <h2 style={{ fontSize: '1.65rem', fontWeight: 900, margin: '0.2rem 0 0.2rem 0', color: 'var(--text-primary)' }}>
-              Product & Inventory
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: 0 }}>
-              Live showcase of electronics hardware, laptops, and accessories.
-            </p>
-          </div>
-
-          <button
-            onClick={() => onNavigate('products')}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          >
-            <span>View All Products</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '1.25rem'
-        }}>
-          {products.slice(0, 4).map(prod => (
-            <div 
-              key={prod.id} 
-              className="erp-card"
+          gap: '0.75rem',
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h1 style={{ fontSize: '1.15rem', fontWeight: 900, margin: 0, color: 'var(--text-primary)', letterSpacing: '-0.015em' }}>
+              Welcome to NEED ELECTRO ERP
+            </h1>
+            <span
               style={{
-                padding: '1.25rem',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                transition: 'transform 0.2s ease',
-                position: 'relative'
+                fontSize: '0.65rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                padding: '2px 7px',
+                borderRadius: '6px',
+                background: 'rgba(0, 140, 255, 0.1)',
+                color: '#008CFF',
               }}
             >
-              <div>
-                <div style={{
-                  height: '130px',
-                  borderRadius: '12px',
-                  background: 'var(--bg-card-muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '1rem',
-                  overflow: 'hidden'
-                }}>
-                  {prod.imageUrl ? (
-                    <img src={prod.imageUrl} alt={prod.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-                  ) : (
-                    <Laptop size={44} color="var(--brand-primary)" style={{ opacity: 0.8 }} />
-                  )}
-                </div>
+              {currentUser?.role || 'STAFF'}
+            </span>
+          </div>
+          <p
+            style={{
+              fontSize: '0.78rem',
+              color: 'var(--text-muted)',
+              margin: '3px 0 0 0',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <Building size={13} color="#008CFF" />
+              {selectedBranch.name} ({selectedBranch.code})
+            </span>
+            <span>·</span>
+            <span>
+              {todayDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
+          </p>
+        </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                  <h4 style={{ fontSize: '0.98rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                    {prod.name}
-                  </h4>
-                  <span className={`badge ${prod.currentStock > prod.minStock ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: '0.72rem' }}>
-                    {prod.currentStock > 0 ? `${prod.currentStock} in stock` : 'Out of stock'}
-                  </span>
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                  SKU: {prod.sku || 'NE-ITEM'} • {prod.category}
-                </div>
-              </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="btn btn-secondary btn-sm"
+            style={{ height: '34px', fontSize: '0.76rem' }}
+          >
+            <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
+            <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
+          </button>
 
-              <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Selling Price</span>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--brand-primary)' }}>
-                    ৳{(Number(prod.retailPrice) || 0).toLocaleString()}
-                  </div>
-                </div>
-                <button
-                  onClick={() => onNavigate('pos')}
-                  className="btn btn-primary btn-sm"
-                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
-                >
-                  Sell
-                </button>
-              </div>
-            </div>
-          ))}
+          <button
+            type="button"
+            onClick={() => setCustomizeOpen(!customizeOpen)}
+            className="btn btn-secondary btn-sm"
+            style={{
+              height: '34px',
+              fontSize: '0.76rem',
+              background: customizeOpen ? '#002B5B' : undefined,
+              color: customizeOpen ? '#ffffff' : undefined,
+              borderColor: customizeOpen ? '#002B5B' : undefined,
+            }}
+          >
+            <SlidersHorizontal size={14} />
+            <span>Customize</span>
+          </button>
         </div>
       </section>
 
-      {/* =========================================================================
-          SECTION 12: LAPTOP EMI & SECTION 14: SERVICES (Side-by-Side Grid)
-          ========================================================================= */}
-      <section style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-        gap: '1.5rem'
-      }}>
-        {/* EMI Section */}
-        <div className="erp-card" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#ec4899', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Financing Journey
-              </span>
-              <span className="badge badge-warning" style={{ fontWeight: 700 }}>
-                {activeEmiAccounts.length} Active Plans
-              </span>
+      {/* H. DASHBOARD CUSTOMIZATION PANEL */}
+      {customizeOpen && (
+        <section
+          className="ne-dash-card"
+          style={{ padding: '0.9rem 1.1rem', borderColor: 'rgba(0, 140, 255, 0.35)' }}
+          aria-label="Customize Dashboard"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
+            <div>
+              <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)' }}>Customize Dashboard Layout</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                Reorder or show/hide optional sections. Operational alerts always remain visible.
+              </div>
             </div>
-            <h3 style={{ fontSize: '1.45rem', fontWeight: 900, margin: '0 0 0.3rem 0', color: 'var(--text-primary)' }}>
-              Flexible Laptop EMI
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0 0 1.5rem 0' }}>
-              Track every customer installment journey from sale to final agreement release.
-            </p>
-
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, 1fr)',
-              gap: '1rem',
-              background: 'var(--bg-card-muted)',
-              padding: '1.25rem',
-              borderRadius: '16px'
-            }}>
-              <div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Due Today</span>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#f59e0b', marginTop: '2px' }}>
-                  ৳{todayEmiDueAmount.toLocaleString()}
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Overdue Accounts</span>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#ef4444', marginTop: '2px' }}>
-                  {overdueEmiAccounts.length}
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Collected This Month</span>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981', marginTop: '2px' }}>
-                  ৳{monthEmiCollection.toLocaleString()}
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Total Receivable</span>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }}>
-                  ৳{totalPendingEmi.toLocaleString()}
-                </div>
-              </div>
+            <div style={{ display: 'flex', gap: '0.4rem' }}>
+              <button type="button" onClick={restoreDefaultLayout} className="btn btn-secondary btn-xs">
+                <RotateCcw size={12} /> Restore Default
+              </button>
+              <button type="button" onClick={() => setCustomizeOpen(false)} className="btn btn-ghost btn-xs" aria-label="Close">
+                <X size={14} />
+              </button>
             </div>
           </div>
 
-          <button
-            onClick={() => onNavigate('emi')}
-            className="btn btn-primary"
-            style={{ marginTop: '1.5rem', width: '100%', justifyContent: 'center' }}
-          >
-            Manage EMI Contracts →
-          </button>
-        </div>
-
-        {/* Services Section */}
-        <div className="erp-card" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#8b5cf6', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Technical Solutions
-              </span>
-              <span className="badge badge-neutral" style={{ fontWeight: 700 }}>
-                {services.length} Total Jobs
-              </span>
-            </div>
-            <h3 style={{ fontSize: '1.45rem', fontWeight: 900, margin: '0 0 0.3rem 0', color: 'var(--text-primary)' }}>
-              Electrical & Technical Services
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0 0 1.25rem 0' }}>
-              Installation, electrical maintenance, CCTV, smart home, and computer repair tickets.
-            </p>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '1.25rem' }}>
-              {['Electrical Maintenance', 'CCTV Installation', 'Smart Home', 'Laptop Support', 'Troubleshooting'].map(cat => (
-                <span 
-                  key={cat}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.5rem' }}>
+            {layoutPrefs.order.map((wId, idx) => {
+              const isHidden = layoutPrefs.hidden.includes(wId);
+              return (
+                <div
+                  key={wId}
                   style={{
-                    background: 'var(--bg-card-muted)',
-                    border: '1px solid var(--border-color)',
-                    padding: '0.3rem 0.65rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    padding: '0.45rem 0.65rem',
                     borderRadius: '8px',
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)'
+                    border: '1px solid var(--border-color)',
+                    background: isHidden ? 'var(--bg-card-muted)' : 'rgba(0, 140, 255, 0.05)',
+                    opacity: isHidden ? 0.65 : 1,
                   }}
                 >
-                  {cat}
-                </span>
-              ))}
-            </div>
-
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
-              gap: '0.5rem',
-              textAlign: 'center'
-            }}>
-              <div style={{ background: 'var(--bg-card-muted)', padding: '0.85rem 0.5rem', borderRadius: '12px' }}>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#3b82f6' }}>
-                  {services.filter(s => s.status === 'Pending').length}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Pending</div>
-              </div>
-              <div style={{ background: 'var(--bg-card-muted)', padding: '0.85rem 0.5rem', borderRadius: '12px' }}>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#f59e0b' }}>
-                  {services.filter(s => s.status === 'In Progress').length}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>In Progress</div>
-              </div>
-              <div style={{ background: 'var(--bg-card-muted)', padding: '0.85rem 0.5rem', borderRadius: '12px' }}>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#10b981' }}>
-                  {services.filter(s => s.status === 'Completed').length}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Completed</div>
-              </div>
-              <div style={{ background: 'var(--bg-card-muted)', padding: '0.85rem 0.5rem', borderRadius: '12px' }}>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--text-primary)' }}>
-                  {services.length}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Total</div>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => onNavigate('service')}
-            className="btn btn-secondary"
-            style={{ marginTop: '1.5rem', width: '100%', justifyContent: 'center' }}
-          >
-            Manage Services →
-          </button>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 13: OUR CUSTOMERS & SECTION 15: RECENT REAL ACTIVITIES
-          ========================================================================= */}
-      <section style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-        gap: '1.5rem'
-      }}>
-        {/* Customer Directory Glance */}
-        <div className="erp-card" style={{ padding: '2rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-            <div>
-              <h3 style={{ fontSize: '1.35rem', fontWeight: 900, margin: '0 0 0.25rem 0', color: 'var(--text-primary)' }}>
-                Our Customers
-              </h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>
-                {customers.length} registered business & retail client profiles.
-              </p>
-            </div>
-            <button 
-              onClick={() => onNavigate('customers')}
-              className="btn btn-ghost btn-sm"
-              style={{ color: 'var(--brand-primary)', fontWeight: 700 }}
-            >
-              View All →
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {customers.slice(0, 4).map(c => (
-              <div
-                key={c.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 1rem',
-                  borderRadius: '12px',
-                  background: 'var(--bg-card-muted)',
-                  border: '1px solid var(--border-color)'
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                    {c.name}
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {c.phone} • {c.address || 'Retail Client'}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ 
-                    fontSize: '0.9rem', 
-                    fontWeight: 700, 
-                    color: Number(c.currentBalance) > 0 ? '#f59e0b' : '#10b981' 
-                  }}>
-                    {Number(c.currentBalance) > 0 ? `৳${Number(c.currentBalance).toLocaleString()} Due` : 'Clear Balance'}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* What's Happening Now (Timeline) */}
-        <div className="erp-card" style={{ padding: '2rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-            <div>
-              <h3 style={{ fontSize: '1.35rem', fontWeight: 900, margin: '0 0 0.25rem 0', color: 'var(--text-primary)' }}>
-                What's Happening Now
-              </h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>
-                Real-time operational activity feed.
-              </p>
-            </div>
-            <Activity size={18} color="var(--brand-primary)" />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            {recentActivities.map(act => (
-              <div 
-                key={act.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.75rem 0.95rem',
-                  borderRadius: '12px',
-                  background: 'var(--bg-app)',
-                  border: '1px solid var(--border-color)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <span 
+                  <button
+                    type="button"
+                    onClick={() => toggleWidget(wId)}
                     style={{
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      padding: '0.2rem 0.5rem',
-                      borderRadius: '6px',
-                      background: `${act.tagColor}15`,
-                      color: act.tagColor,
-                      border: `1px solid ${act.tagColor}30`
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      color: 'var(--text-primary)',
                     }}
                   >
-                    {act.tag}
+                    {isHidden ? <EyeOff size={14} color="var(--text-muted)" /> : <Eye size={14} color="#008CFF" />}
+                    <span>{WIDGET_LABELS[wId]}</span>
+                  </button>
+                  <div style={{ display: 'flex', gap: '2px' }}>
+                    <button
+                      type="button"
+                      onClick={() => moveWidget(wId, -1)}
+                      disabled={idx === 0}
+                      className="btn-icon-xs"
+                      aria-label={`Move ${WIDGET_LABELS[wId]} up`}
+                    >
+                      <ArrowUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveWidget(wId, 1)}
+                      disabled={idx === layoutPrefs.order.length - 1}
+                      className="btn-icon-xs"
+                      aria-label={`Move ${WIDGET_LABELS[wId]} down`}
+                    >
+                      <ArrowDown size={13} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* C. PRIORITY BUSINESS SUMMARY (8 Clickable KPI Cards) */}
+      {kpiCards.length > 0 && (
+        <section className="ne-dash-kpi-grid" aria-label="Priority Business Summary">
+          {kpiCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => onNavigate(card.target)}
+                className={`ne-dash-kpi-card ${card.alert ? 'is-alert' : ''}`}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', width: '100%' }}>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {card.label}
                   </span>
-                  <div>
-                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {act.title}
-                    </div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                      {act.subtitle}
-                    </div>
-                  </div>
+                  <span
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '8px',
+                      background: card.alert ? 'rgba(239, 68, 68, 0.1)' : 'rgba(0, 140, 255, 0.1)',
+                      color: card.alert ? '#dc2626' : '#008CFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Icon size={15} />
+                  </span>
                 </div>
 
-                <div style={{ textAlign: 'right' }}>
-                  {act.amount !== undefined && (
-                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      ৳{act.amount.toLocaleString()}
-                    </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.4rem', width: '100%' }}>
+                  <span style={{ fontSize: '1.22rem', fontWeight: 900, color: 'var(--text-primary)', lineHeight: 1.2 }}>
+                    {card.value}
+                  </span>
+                  {card.delta !== undefined && card.delta !== null && (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '2px',
+                        fontSize: '0.68rem',
+                        fontWeight: 800,
+                        padding: '1px 5px',
+                        borderRadius: '5px',
+                        background: card.delta >= 0 ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
+                        color: card.delta >= 0 ? '#059669' : '#dc2626',
+                      }}
+                    >
+                      {card.delta >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+                      {card.delta >= 0 ? `+${card.delta}%` : `${card.delta}%`}
+                    </span>
                   )}
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    {act.time}
-                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* =========================================================================
-          SECTION 17: INVESTMENT OVERVIEW (Role-Restricted: Super Admin / Accountant)
-          ========================================================================= */}
-      {canViewInvestments && (
-        <section style={{
-          background: 'linear-gradient(135deg, rgba(0, 43, 91, 0.4) 0%, rgba(0, 140, 255, 0.15) 100%)',
-          border: '1px solid rgba(0, 140, 255, 0.25)',
-          borderRadius: '24px',
-          padding: '2.5rem 2rem',
-          boxShadow: 'var(--shadow-md)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: '#38bdf8', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                <ShieldCheck size={15} /> Executive Clearance Only
-              </div>
-              <h2 style={{ fontSize: '1.75rem', fontWeight: 900, margin: '0.2rem 0 0.3rem 0', color: 'var(--text-primary)' }}>
-                Investment & Equity Overview
-              </h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: 0 }}>
-                Capital injections, shareholder allocations, and corporate dividend pool.
-              </p>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', width: '100%' }}>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {card.subtext}
+                  </span>
+                  <ChevronRight size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                </div>
+              </button>
+            );
+          })}
+        </section>
+      )}
+
+      {/* E. ATTENTION REQUIRED (Always visible when active records exist — never shows empty alerts) */}
+      {attentionAlerts.length > 0 && (
+        <section
+          className="ne-dash-card"
+          style={{ padding: '0.75rem 1rem', borderColor: 'rgba(245, 158, 11, 0.4)' }}
+          aria-label="Attention Required"
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+              <AlertTriangle size={15} color="#d97706" />
+              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                Attention Required
+              </span>
             </div>
 
-            <button
-              onClick={() => onNavigate('accounting')}
-              className="btn btn-secondary btn-sm"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <span>Manage Investments</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: '1.25rem'
-          }}>
-            <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Investment</span>
-              <div style={{ fontSize: '1.8rem', fontWeight: 900, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
-                ৳{totalInvestments.toLocaleString()}
-              </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Equity & seed capital</span>
-            </div>
-
-            <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Active Investors</span>
-              <div style={{ fontSize: '1.8rem', fontWeight: 900, color: 'var(--brand-primary)', marginTop: '0.35rem' }}>
-                {investments.length}
-              </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Registered stakeholders</span>
-            </div>
-
-            <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Monthly Net Profit</span>
-              <div style={{ fontSize: '1.8rem', fontWeight: 900, color: monthNetProfit >= 0 ? '#10b981' : '#ef4444', marginTop: '0.35rem' }}>
-                ৳{monthNetProfit.toLocaleString()}
-              </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Post-COGS & expense pool</span>
-            </div>
-
-            <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Audited Liquid Cash</span>
-              <div style={{ fontSize: '1.8rem', fontWeight: 900, color: '#008CFF', marginTop: '0.35rem' }}>
-                ৳{totalCashBalance.toLocaleString()}
-              </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Business cash reserves</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+              {attentionAlerts.map((alert) => {
+                const isHigh = alert.severity === 'high';
+                return (
+                  <button
+                    key={alert.id}
+                    type="button"
+                    onClick={() => onNavigate(alert.target)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.45rem',
+                      padding: '0.32rem 0.65rem',
+                      borderRadius: '8px',
+                      border: `1px solid ${isHigh ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.3)'}`,
+                      background: isHigh ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)',
+                      color: isHigh ? '#dc2626' : '#b45309',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title={alert.detail}
+                  >
+                    <span>{alert.label}</span>
+                    <span
+                      style={{
+                        background: 'var(--bg-card)',
+                        padding: '0 5px',
+                        borderRadius: '5px',
+                        fontSize: '0.7rem',
+                        fontWeight: 900,
+                      }}
+                    >
+                      {alert.count}
+                    </span>
+                    <ArrowRight size={12} />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
       )}
 
-      {/* =========================================================================
-          SECTION 18: CALL TO ACTION (CTA SECTION)
-          ========================================================================= */}
-      <section style={{
-        position: 'relative',
-        borderRadius: '24px',
-        background: 'linear-gradient(135deg, #002B5B 0%, #008CFF 100%)',
-        color: '#ffffff',
-        padding: '3rem 2.5rem',
-        textAlign: 'center',
-        overflow: 'hidden',
-        boxShadow: '0 20px 40px -15px rgba(0, 140, 255, 0.35)'
-      }}>
-        <div style={{ maxWidth: '720px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          <h2 style={{ fontSize: 'clamp(1.8rem, 3.2vw, 2.5rem)', fontWeight: 900, margin: '0 0 1rem 0', color: '#ffffff' }}>
-            Everything You Need to Run NEED ELECTRO
-          </h2>
-          <p style={{ fontSize: '1.05rem', color: 'rgba(255, 255, 255, 0.9)', margin: '0 0 2rem 0', lineHeight: 1.6 }}>
-            <strong>Sales. Products. Services. EMI. Finance. Customers.</strong> All connected in one intelligent system built for commercial electronics retail and workshops.
-          </p>
-
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => onNavigate('pos')}
-              className="btn"
-              style={{
-                background: '#ffffff',
-                color: '#002B5B',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '0.85rem 1.8rem',
-                fontSize: '0.98rem',
-                fontWeight: 800,
-                cursor: 'pointer',
-                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.2)'
-              }}
-            >
-              Open POS Billing Terminal
-            </button>
-
-            <button
-              onClick={() => onNavigate('reports')}
-              className="btn"
-              style={{
-                background: 'rgba(255, 255, 255, 0.15)',
-                color: '#ffffff',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                borderRadius: '12px',
-                padding: '0.85rem 1.8rem',
-                fontSize: '0.98rem',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              View Business Reports
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 19: CORPORATE FOOTER
-          ========================================================================= */}
-      <footer style={{
-        borderTop: '1px solid var(--border-color)',
-        paddingTop: '2rem',
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '1rem',
-        color: 'var(--text-muted)',
-        fontSize: '0.85rem'
-      }}>
-        <div>
-          <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-            NEED ELECTRO
-          </div>
-          <div style={{ fontSize: '0.78rem', marginTop: '2px' }}>
-            Trusted Electrical & Technological Solutions
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-          <span>ERP v1.0 Production</span>
-          <span>•</span>
-          <span>Branch: {selectedBranch.name}</span>
-          <span>•</span>
-          <span>© {new Date().getFullYear()} All Rights Reserved</span>
-          <span>•</span>
-          <span>
-            Software Developed By{' '}
-            <a
-              href="https://amdadsgroup.netlify.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: '#008CFF', fontWeight: 600, textDecoration: 'none' }}
-            >
-              Amdads Group
-            </a>
-          </span>
-        </div>
-      </footer>
-
+      {/* CUSTOMIZABLE OPTIONAL SECTIONS (Quick Actions, Business Overview, Recent Activities) */}
+      {visibleWidgets.map((wId) => renderWidget(wId))}
     </div>
   );
 };

@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useERP } from '../services/erpStore';
-import { 
-  Search, X, Laptop, User, FileText, Calendar, Hash, 
-  Wrench, Truck, ArrowRight, ShieldCheck, CheckCircle2 
+import {
+  Search, X, Laptop, User, FileText, Calendar, Hash,
+  Wrench, Truck, ArrowRight, ShieldCheck, CheckCircle2,
+  Compass, ShoppingBag
 } from 'lucide-react';
 
 interface GlobalSearchModalProps {
@@ -11,168 +12,449 @@ interface GlobalSearchModalProps {
   onNavigateToModule: (moduleName: string, targetId?: string) => void;
 }
 
+const ERP_SEARCH_MODULES: Array<{ id: string; label: string; group: string; keywords: string[] }> = [
+  { id: 'dashboard', label: 'Dashboard', group: '01. Main Workspace', keywords: ['home', 'overview', 'kpi'] },
+  { id: 'pos', label: 'POS / Billing', group: '01. Main Workspace', keywords: ['billing', 'terminal', 'sale', 'invoice', 'counter'] },
+  { id: 'sales', label: 'Sales & Invoices', group: '01. Main Workspace', keywords: ['orders', 'invoices', 'sales'] },
+  { id: 'products', label: 'Product Catalog', group: '01. Main Workspace', keywords: ['items', 'sku', 'catalog'] },
+  { id: 'purchases', label: 'Purchase Inflow', group: '01. Main Workspace', keywords: ['po', 'procurement', 'restock'] },
+  { id: 'inventory', label: 'Inventory & Serials', group: '01. Main Workspace', keywords: ['stock', 'serial', 'warehouse'] },
+  { id: 'quotations', label: 'Sales Quotations', group: '01. Main Workspace', keywords: ['quote', 'estimate'] },
+  { id: 'returns', label: 'Returns & RMA', group: '01. Main Workspace', keywords: ['rma', 'refund', 'return'] },
+  { id: 'emi', label: 'Laptop EMI System', group: '01. Main Workspace', keywords: ['installment', 'emi', 'due'] },
+  { id: 'cash_management', label: 'Cash & Liquidity', group: '02. Finance & Accounts', keywords: ['cash', 'drawer', 'bank', 'liquidity'] },
+  { id: 'accounting', label: 'Accounting & P&L', group: '02. Finance & Accounts', keywords: ['profit', 'loss', 'p&l', 'investments'] },
+  { id: 'ledgers', label: 'Customer & Supplier Ledgers', group: '02. Finance & Accounts', keywords: ['ledger', 'receivables', 'payables'] },
+  { id: 'expenses', label: 'Expense Manager', group: '02. Finance & Accounts', keywords: ['expense', 'voucher', 'cost'] },
+  { id: 'reports', label: 'Reports & Analytics', group: '02. Finance & Accounts', keywords: ['reports', 'analytics', 'export'] },
+  { id: 'customers', label: 'Customer CRM', group: '03. People & Services', keywords: ['clients', 'customers', 'crm'] },
+  { id: 'suppliers', label: 'Suppliers', group: '03. People & Services', keywords: ['vendors', 'suppliers'] },
+  { id: 'service', label: 'Service & Repair', group: '03. People & Services', keywords: ['repair', 'jobs', 'workshop'] },
+  { id: 'warranty', label: 'Warranty & Claims', group: '03. People & Services', keywords: ['warranty', 'claims'] },
+  { id: 'employees', label: 'Employees & Technicians', group: '03. People & Services', keywords: ['staff', 'technicians', 'salary'] },
+  { id: 'website_orders', label: 'Online Store Orders', group: '04. Online Store & Content', keywords: ['online', 'ecommerce', 'web orders'] },
+  { id: 'product_reviews', label: 'Product Reviews', group: '04. Online Store & Content', keywords: ['reviews', 'ratings'] },
+  { id: 'website_management', label: 'Website Management Hub', group: '04. Online Store & Content', keywords: ['website', 'storefront'] },
+  { id: 'banners', label: 'Store Banners & Hero', group: '04. Online Store & Content', keywords: ['banners', 'slider', 'hero'] },
+  { id: 'gallery_updates', label: 'Gallery & Updates', group: '04. Online Store & Content', keywords: ['gallery', 'photos'] },
+  { id: 'guides_cms', label: 'Guides & Content CMS', group: '04. Online Store & Content', keywords: ['guides', 'cms', 'blog'] },
+  { id: 'seo_management', label: 'SEO Management', group: '04. Online Store & Content', keywords: ['seo', 'meta'] },
+  { id: 'branches', label: 'Branches & Transfers', group: '05. System & Administration', keywords: ['branches', 'transfers'] },
+  { id: 'roles', label: 'Roles & RBAC', group: '05. System & Administration', keywords: ['roles', 'permissions', 'rbac'] },
+  { id: 'control_center', label: 'System Control Center', group: '05. System & Administration', keywords: ['control', 'master', 'config'] },
+  { id: 'audit', label: 'Audit Logs', group: '05. System & Administration', keywords: ['audit', 'logs', 'history'] },
+  { id: 'legal_templates', label: 'Legal & Contract Terms', group: '05. System & Administration', keywords: ['legal', 'terms', 'contracts'] },
+  { id: 'settings', label: 'System Settings', group: '05. System & Administration', keywords: ['settings', 'preferences'] },
+];
+
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   isOpen,
   onClose,
-  onNavigateToModule
+  onNavigateToModule,
 }) => {
-  const { products, serials, customers, sales, emiAccounts, suppliers, services } = useERP();
+  const { products, serials, customers, sales, purchases, emiAccounts, suppliers, services, hasPermission } = useERP();
   const [query, setQuery] = useState('');
   const [selectedSerialDetail, setSelectedSerialDetail] = useState<any | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setTimeout(() => inputRef.current?.focus(), 40);
     } else {
       setQuery('');
       setSelectedSerialDetail(null);
+      setActiveIndex(0);
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const q = query.trim().toLowerCase();
 
-  // Search matches
-  const matchedProducts = q ? products.filter(p => 
-    p.name.toLowerCase().includes(q) || 
-    p.sku.toLowerCase().includes(q) || 
-    p.brand.toLowerCase().includes(q) || 
-    p.category.toLowerCase().includes(q)
-  ).slice(0, 4) : [];
+  // Strictly permission-gated search results across all authorized ERP entities
+  const matchedModules = useMemo(() => {
+    if (!q) return [];
+    return ERP_SEARCH_MODULES.filter(
+      (m) =>
+        hasPermission(m.id) &&
+        (m.label.toLowerCase().includes(q) ||
+          m.group.toLowerCase().includes(q) ||
+          m.keywords.some((k) => k.includes(q)))
+    ).slice(0, 4);
+  }, [q, hasPermission]);
 
-  const matchedSerials = q ? serials.filter(s => 
-    s.serialNumber.toLowerCase().includes(q)
-  ).slice(0, 4) : [];
+  const matchedProducts = useMemo(() => {
+    if (!q || (!hasPermission('products') && !hasPermission('inventory'))) return [];
+    return products
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.sku || '').toLowerCase().includes(q) ||
+          (p.brand || '').toLowerCase().includes(q) ||
+          (p.category || '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [q, products, hasPermission]);
 
-  const matchedCustomers = q ? customers.filter(c => 
-    c.name.toLowerCase().includes(q) || 
-    c.phone.toLowerCase().includes(q) || 
-    c.customerId.toLowerCase().includes(q)
-  ).slice(0, 4) : [];
+  const matchedSerials = useMemo(() => {
+    if (!q || !hasPermission('inventory')) return [];
+    return serials.filter((s) => s.serialNumber.toLowerCase().includes(q)).slice(0, 4);
+  }, [q, serials, hasPermission]);
 
-  const matchedSales = q ? sales.filter(s => 
-    s.invoiceNumber.toLowerCase().includes(q) || 
-    s.customerName.toLowerCase().includes(q)
-  ).slice(0, 4) : [];
+  const matchedCustomers = useMemo(() => {
+    if (!q || !hasPermission('customers')) return [];
+    return customers
+      .filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          (c.phone || '').toLowerCase().includes(q) ||
+          (c.customerId || '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [q, customers, hasPermission]);
 
-  const matchedEmi = q ? emiAccounts.filter(e => 
-    e.emiNumber.toLowerCase().includes(q) || 
-    e.customerName.toLowerCase().includes(q) || 
-    e.serialNumber.toLowerCase().includes(q)
-  ).slice(0, 4) : [];
+  const matchedSuppliers = useMemo(() => {
+    if (!q || !hasPermission('suppliers')) return [];
+    return suppliers
+      .filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          (s.company || '').toLowerCase().includes(q) ||
+          (s.phone || '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [q, suppliers, hasPermission]);
 
-  const matchedServices = q ? services.filter(srv => 
-    srv.jobCardNumber.toLowerCase().includes(q) || 
-    srv.customerName.toLowerCase().includes(q) || 
-    srv.deviceOrSite.toLowerCase().includes(q)
-  ).slice(0, 4) : [];
+  const matchedSales = useMemo(() => {
+    if (!q || !hasPermission('sales')) return [];
+    return sales
+      .filter(
+        (s) =>
+          (s.invoiceNumber || '').toLowerCase().includes(q) ||
+          (s.customerName || '').toLowerCase().includes(q) ||
+          (s.customerPhone || '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [q, sales, hasPermission]);
 
-  const totalResults = matchedProducts.length + matchedSerials.length + matchedCustomers.length + matchedSales.length + matchedEmi.length + matchedServices.length;
+  const matchedPurchases = useMemo(() => {
+    if (!q || !hasPermission('purchases')) return [];
+    return (purchases || [])
+      .filter(
+        (pu) =>
+          (pu.invoiceNumber || '').toLowerCase().includes(q) ||
+          (pu.supplierName || '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [q, purchases, hasPermission]);
+
+  const matchedEmi = useMemo(() => {
+    if (!q || !hasPermission('emi')) return [];
+    return emiAccounts
+      .filter(
+        (e) =>
+          (e.emiNumber || '').toLowerCase().includes(q) ||
+          (e.customerName || '').toLowerCase().includes(q) ||
+          (e.serialNumber || '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [q, emiAccounts, hasPermission]);
+
+  const matchedServices = useMemo(() => {
+    if (!q || !hasPermission('service')) return [];
+    return services
+      .filter(
+        (srv) =>
+          (srv.jobCardNumber || '').toLowerCase().includes(q) ||
+          (srv.customerName || '').toLowerCase().includes(q) ||
+          (srv.deviceOrSite || '').toLowerCase().includes(q)
+      )
+      .slice(0, 4);
+  }, [q, services, hasPermission]);
+
+  // Flat list of actions for keyboard Enter / Up / Down navigation
+  const flatActions = useMemo(() => {
+    const actions: Array<{ key: string; run: () => void }> = [];
+    matchedModules.forEach((m) =>
+      actions.push({
+        key: `mod-${m.id}`,
+        run: () => {
+          onNavigateToModule(m.id);
+          onClose();
+        },
+      })
+    );
+    matchedSerials.forEach((s) =>
+      actions.push({
+        key: `ser-${s.id}`,
+        run: () => setSelectedSerialDetail(s),
+      })
+    );
+    matchedProducts.forEach((p) =>
+      actions.push({
+        key: `prod-${p.id}`,
+        run: () => {
+          onNavigateToModule(hasPermission('products') ? 'products' : 'inventory', p.id);
+          onClose();
+        },
+      })
+    );
+    matchedCustomers.forEach((c) =>
+      actions.push({
+        key: `cust-${c.id}`,
+        run: () => {
+          onNavigateToModule('customers', c.id);
+          onClose();
+        },
+      })
+    );
+    matchedSuppliers.forEach((s) =>
+      actions.push({
+        key: `sup-${s.id}`,
+        run: () => {
+          onNavigateToModule('suppliers', s.id);
+          onClose();
+        },
+      })
+    );
+    matchedSales.forEach((s) =>
+      actions.push({
+        key: `sale-${s.id}`,
+        run: () => {
+          onNavigateToModule('sales', s.id);
+          onClose();
+        },
+      })
+    );
+    matchedPurchases.forEach((pu) =>
+      actions.push({
+        key: `pu-${pu.id}`,
+        run: () => {
+          onNavigateToModule('purchases', pu.id);
+          onClose();
+        },
+      })
+    );
+    matchedEmi.forEach((e) =>
+      actions.push({
+        key: `emi-${e.id}`,
+        run: () => {
+          onNavigateToModule('emi', e.id);
+          onClose();
+        },
+      })
+    );
+    matchedServices.forEach((srv) =>
+      actions.push({
+        key: `srv-${srv.id}`,
+        run: () => {
+          onNavigateToModule('service', srv.id);
+          onClose();
+        },
+      })
+    );
+    return actions;
+  }, [
+    matchedModules,
+    matchedSerials,
+    matchedProducts,
+    matchedCustomers,
+    matchedSuppliers,
+    matchedSales,
+    matchedPurchases,
+    matchedEmi,
+    matchedServices,
+    hasPermission,
+    onNavigateToModule,
+    onClose,
+  ]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [q]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedSerialDetail) {
+          setSelectedSerialDetail(null);
+        } else {
+          onClose();
+        }
+      } else if (e.key === 'ArrowDown' && flatActions.length > 0) {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev + 1) % flatActions.length);
+      } else if (e.key === 'ArrowUp' && flatActions.length > 0) {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev <= 0 ? flatActions.length - 1 : prev - 1));
+      } else if (e.key === 'Enter' && flatActions[activeIndex] && !selectedSerialDetail) {
+        e.preventDefault();
+        flatActions[activeIndex].run();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, flatActions, activeIndex, selectedSerialDetail, onClose]);
+
+  if (!isOpen) return null;
+
+  const totalResults = flatActions.length;
+  const activeKey = flatActions[activeIndex]?.key;
 
   return (
-    <div className="modal-overlay" style={{ alignItems: 'flex-start', paddingTop: 'clamp(0.5rem, 5vh, 4rem)', padding: '0.5rem' }} onClick={onClose}>
-      <div 
-        className="modal-content modal-content-lg" 
-        onClick={e => e.stopPropagation()}
-        style={{ borderRadius: 'var(--radius-xl)', overflow: 'hidden', maxHeight: 'calc(92dvh - env(safe-area-inset-bottom, 0px))', width: '100%', maxWidth: '780px' }}
+    <div
+      className="modal-overlay"
+      style={{ alignItems: 'flex-start', paddingTop: 'clamp(0.75rem, 6vh, 4rem)', padding: '0.75rem' }}
+      onClick={onClose}
+    >
+      <div
+        className="modal-content modal-content-lg"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          borderRadius: '16px',
+          overflow: 'hidden',
+          maxHeight: 'calc(90dvh - env(safe-area-inset-bottom, 0px))',
+          width: '100%',
+          maxWidth: '720px',
+          border: '1px solid var(--border-color)',
+          boxShadow: 'var(--shadow-lg)',
+        }}
       >
         {/* Search Input Bar */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          padding: '1.1rem 1.4rem',
-          borderBottom: '1px solid var(--border-color)',
-          background: 'var(--bg-card)'
-        }}>
-          <Search size={22} color="var(--brand-primary)" />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+            padding: '0.9rem 1.15rem',
+            borderBottom: '1px solid var(--border-color)',
+            background: 'var(--bg-card)',
+          }}
+        >
+          <Search size={19} color="#008CFF" style={{ flexShrink: 0 }} />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search products, serial numbers, customers, invoices, EMI accounts..."
+            placeholder="Search products, customers, suppliers, invoices, purchases, services, modules..."
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             style={{
               flex: 1,
               background: 'transparent',
               border: 'none',
               outline: 'none',
-              fontSize: '1.05rem',
+              fontSize: '0.95rem',
               color: 'var(--text-primary)',
-              fontFamily: 'inherit'
+              fontFamily: 'inherit',
+              padding: 0,
+              boxShadow: 'none',
             }}
           />
           {query && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setQuery('')}>
-              <X size={16} />
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuery('')} aria-label="Clear search">
+              <X size={15} />
             </button>
           )}
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', background: 'var(--bg-card-muted)', padding: '3px 8px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
-            ESC to close
+          <span
+            style={{
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              color: 'var(--text-muted)',
+              background: 'var(--bg-card-muted)',
+              padding: '2px 7px',
+              borderRadius: '5px',
+              border: '1px solid var(--border-color)',
+              flexShrink: 0,
+            }}
+          >
+            ESC
           </span>
         </div>
 
-        {/* Search Results Area */}
-        <div style={{ maxHeight: '65vh', overflowY: 'auto', padding: '1rem' }}>
+        {/* Results */}
+        <div style={{ maxHeight: '64vh', overflowY: 'auto', padding: '0.85rem' }}>
           {!query ? (
-            <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-              <Search size={36} color="var(--text-muted)" style={{ margin: '0 auto 0.75rem auto' }} />
-              <div style={{ fontWeight: '600' }}>Global ERP Master Search</div>
-              <div style={{ fontSize: '0.8125rem', marginTop: '4px' }}>
-                Quickly jump to serialized laptops, invoices, customer CRM, service jobs, or EMI installment accounts.
+            <div style={{ padding: '1.75rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <Search size={30} color="var(--text-muted)" style={{ margin: '0 auto 0.65rem auto' }} />
+              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                Global ERP Search
+              </div>
+              <div style={{ fontSize: '0.8rem', marginTop: '4px', color: 'var(--text-muted)' }}>
+                Search authorized products, serial numbers, customers, suppliers, invoices, purchases, services, or jump directly to any module.
               </div>
             </div>
           ) : totalResults === 0 ? (
-            <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-              No matches found for "<strong>{query}</strong>". Try searching by Serial Number, Phone, or Invoice ID.
+            <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+              No authorized records or modules match &ldquo;<strong>{query}</strong>&rdquo;.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {/* Serial Number Direct Lifecycle Inspection */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+              {/* ERP Modules */}
+              {matchedModules.length > 0 && (
+                <div>
+                  <div className="ne-search-group-label">
+                    <Compass size={13} /> ERP Modules
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedModules.map((m) => (
+                      <div
+                        key={m.id}
+                        className="erp-card erp-card-interactive"
+                        onClick={() => {
+                          onNavigateToModule(m.id);
+                          onClose();
+                        }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `mod-${m.id}` ? '#008CFF' : undefined,
+                          background: activeKey === `mod-${m.id}` ? 'var(--bg-active)' : undefined,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{m.label}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{m.group}</div>
+                        </div>
+                        <ArrowRight size={15} color="#008CFF" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Serial Numbers */}
               {matchedSerials.length > 0 && (
                 <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--brand-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Hash size={14} /> Serial Numbers (Instant Tracking)
+                  <div className="ne-search-group-label">
+                    <Hash size={13} /> Serial Numbers
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    {matchedSerials.map(s => {
-                      const prod = products.find(p => p.id === s.productId);
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedSerials.map((s) => {
+                      const prod = products.find((p) => p.id === s.productId);
                       return (
                         <div
                           key={s.id}
                           className="erp-card erp-card-interactive"
                           onClick={() => setSelectedSerialDetail(s)}
                           style={{
-                            padding: '0.75rem 1rem',
+                            padding: '0.6rem 0.85rem',
                             display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'space-between'
+                            justifyContent: 'space-between',
+                            borderColor: activeKey === `ser-${s.id}` ? '#008CFF' : undefined,
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div style={{ width: '32px', height: '32px', borderRadius: '6px', background: 'rgba(56, 189, 248, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
-                              <Hash size={18} />
-                            </div>
-                            <div>
-                              <div style={{ fontWeight: '700', fontSize: '0.9375rem' }}>
-                                Serial: {s.serialNumber}
-                              </div>
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                {prod?.name || 'Unknown Product'} • Cost: ৳{s.purchaseCost.toLocaleString()}
-                              </div>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>SN: {s.serialNumber}</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              {prod?.name || 'Serialized Product'}
                             </div>
                           </div>
-
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <span className={`badge ${s.status === 'AVAILABLE' ? 'badge-success' : s.status === 'SOLD' ? 'badge-info' : 'badge-warning'}`}>
-                              {s.status}
-                            </span>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--brand-primary)', fontWeight: '600' }}>
-                              View History &rarr;
-                            </span>
-                          </div>
+                          <span className={`badge ${s.status === 'AVAILABLE' ? 'badge-success' : 'badge-info'}`}>
+                            {s.status}
+                          </span>
                         </div>
                       );
                     })}
@@ -183,35 +465,38 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               {/* Products */}
               {matchedProducts.length > 0 && (
                 <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Laptop size={14} /> Products & Tech Catalog
+                  <div className="ne-search-group-label">
+                    <Laptop size={13} /> Products
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    {matchedProducts.map(p => (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedProducts.map((p) => (
                       <div
                         key={p.id}
                         className="erp-card erp-card-interactive"
                         onClick={() => {
-                          onNavigateToModule('inventory', p.id);
+                          onNavigateToModule(hasPermission('products') ? 'products' : 'inventory', p.id);
                           onClose();
                         }}
-                        style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `prod-${p.id}` ? '#008CFF' : undefined,
+                        }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                          <div style={{ width: '32px', height: '32px', borderRadius: '6px', background: 'var(--bg-card-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Laptop size={18} color="var(--brand-primary)" />
-                          </div>
-                          <div>
-                            <div style={{ fontWeight: '600', fontSize: '0.875rem' }}>{p.name}</div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                              SKU: {p.sku} • Category: {p.category}
-                            </div>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{p.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            SKU: {p.sku} · {p.category}
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: '700', color: 'var(--brand-primary)' }}>৳{p.retailPrice.toLocaleString()}</div>
-                          <div style={{ fontSize: '0.75rem', color: p.currentStock <= p.minStock ? '#ef4444' : '#10b981' }}>
-                            Stock: {p.currentStock} units
+                          <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#008CFF' }}>
+                            ৳{Number(p.retailPrice || 0).toLocaleString()}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: p.currentStock <= p.minStock ? '#ef4444' : '#10b981' }}>
+                            Stock: {p.currentStock}
                           </div>
                         </div>
                       </div>
@@ -223,11 +508,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               {/* Customers */}
               {matchedCustomers.length > 0 && (
                 <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <User size={14} /> Customers (CRM)
+                  <div className="ne-search-group-label">
+                    <User size={13} /> Customers
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    {matchedCustomers.map(c => (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedCustomers.map((c) => (
                       <div
                         key={c.id}
                         className="erp-card erp-card-interactive"
@@ -235,15 +520,138 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onNavigateToModule('customers', c.id);
                           onClose();
                         }}
-                        style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `cust-${c.id}` ? '#008CFF' : undefined,
+                        }}
                       >
                         <div>
-                          <div style={{ fontWeight: '600', fontSize: '0.875rem' }}>{c.name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            ID: {c.customerId} • Phone: {c.phone} • {c.address}
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{c.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {c.customerId} · {c.phone}
                           </div>
                         </div>
-                        <ArrowRight size={16} color="var(--text-muted)" />
+                        <ArrowRight size={15} color="var(--text-muted)" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Suppliers */}
+              {matchedSuppliers.length > 0 && (
+                <div>
+                  <div className="ne-search-group-label">
+                    <Truck size={13} /> Suppliers
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedSuppliers.map((s) => (
+                      <div
+                        key={s.id}
+                        className="erp-card erp-card-interactive"
+                        onClick={() => {
+                          onNavigateToModule('suppliers', s.id);
+                          onClose();
+                        }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `sup-${s.id}` ? '#008CFF' : undefined,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{s.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {s.company} · {s.phone}
+                          </div>
+                        </div>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: s.currentPayable > 0 ? '#d97706' : '#10b981' }}>
+                          {s.currentPayable > 0 ? `৳${Number(s.currentPayable).toLocaleString()} due` : 'Settled'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Sales & Invoices */}
+              {matchedSales.length > 0 && (
+                <div>
+                  <div className="ne-search-group-label">
+                    <FileText size={13} /> Sales &amp; Invoices
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedSales.map((s) => (
+                      <div
+                        key={s.id}
+                        className="erp-card erp-card-interactive"
+                        onClick={() => {
+                          onNavigateToModule('sales', s.id);
+                          onClose();
+                        }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `sale-${s.id}` ? '#008CFF' : undefined,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                            {s.invoiceNumber} — {s.customerName}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {s.date} · {(s.items || []).length} items
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>৳{Number(s.grandTotal || 0).toLocaleString()}</div>
+                          <span className="badge badge-success">{s.status || 'COMPLETED'}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Purchases */}
+              {matchedPurchases.length > 0 && (
+                <div>
+                  <div className="ne-search-group-label">
+                    <ShoppingBag size={13} /> Purchase Records
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedPurchases.map((pu) => (
+                      <div
+                        key={pu.id}
+                        className="erp-card erp-card-interactive"
+                        onClick={() => {
+                          onNavigateToModule('purchases', pu.id);
+                          onClose();
+                        }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `pu-${pu.id}` ? '#008CFF' : undefined,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                            {pu.invoiceNumber} — {pu.supplierName}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {pu.date} · {pu.status}
+                          </div>
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>৳{Number(pu.total || 0).toLocaleString()}</div>
                       </div>
                     ))}
                   </div>
@@ -253,11 +661,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               {/* EMI Accounts */}
               {matchedEmi.length > 0 && (
                 <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--brand-accent)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Calendar size={14} /> EMI Accounts
+                  <div className="ne-search-group-label">
+                    <Calendar size={13} /> EMI Accounts
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    {matchedEmi.map(e => (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedEmi.map((e) => (
                       <div
                         key={e.id}
                         className="erp-card erp-card-interactive"
@@ -265,23 +673,24 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onNavigateToModule('emi', e.id);
                           onClose();
                         }}
-                        style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `emi-${e.id}` ? '#008CFF' : undefined,
+                        }}
                       >
                         <div>
-                          <div style={{ fontWeight: '600', fontSize: '0.875rem' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>
                             {e.emiNumber} — {e.customerName}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            Product: {e.productName} (SN: {e.serialNumber})
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {e.productName} (SN: {e.serialNumber})
                           </div>
                         </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: '700', color: '#ef4444' }}>
-                            Remaining: ৳{e.remainingBalance.toLocaleString()}
-                          </div>
-                          <span className={`badge ${e.status === 'COMPLETED' ? 'badge-success' : 'badge-warning'}`}>
-                            {e.status}
-                          </span>
+                        <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#dc2626' }}>
+                          ৳{Number(e.remainingBalance || 0).toLocaleString()} left
                         </div>
                       </div>
                     ))}
@@ -289,35 +698,38 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 </div>
               )}
 
-              {/* Invoices */}
-              {matchedSales.length > 0 && (
+              {/* Service Jobs */}
+              {matchedServices.length > 0 && (
                 <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <FileText size={14} /> Sales & Invoices
+                  <div className="ne-search-group-label">
+                    <Wrench size={13} /> Services &amp; Repair
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    {matchedSales.map(s => (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {matchedServices.map((srv) => (
                       <div
-                        key={s.id}
+                        key={srv.id}
                         className="erp-card erp-card-interactive"
                         onClick={() => {
-                          onNavigateToModule('sales', s.id);
+                          onNavigateToModule('service', srv.id);
                           onClose();
                         }}
-                        style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                        style={{
+                          padding: '0.6rem 0.85rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: activeKey === `srv-${srv.id}` ? '#008CFF' : undefined,
+                        }}
                       >
                         <div>
-                          <div style={{ fontWeight: '600', fontSize: '0.875rem' }}>
-                            {s.invoiceNumber} — {s.customerName}
+                          <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>
+                            {srv.jobCardNumber} — {srv.customerName}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            {new Date(s.createdAt).toLocaleDateString('en-GB')} • {s.items.length} items • Type: {s.saleType}
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {srv.deviceOrSite} · {srv.serviceType}
                           </div>
                         </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: '700' }}>৳{s.grandTotal.toLocaleString()}</div>
-                          <span className="badge badge-success">{s.status}</span>
-                        </div>
+                        <span className="badge badge-info">{srv.status}</span>
                       </div>
                     ))}
                   </div>
@@ -327,49 +739,43 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           )}
         </div>
 
-        {/* Serial Lifecycle Detail Modal Overlay inside Search */}
+        {/* Serial Lifecycle Detail Modal */}
         {selectedSerialDetail && (
           <div className="modal-overlay" style={{ zIndex: 11000 }} onClick={() => setSelectedSerialDetail(null)}>
-            <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '550px' }}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px' }}>
               <div className="modal-header">
                 <div className="modal-title">
-                  <ShieldCheck size={20} color="var(--brand-primary)" />
+                  <ShieldCheck size={18} color="#008CFF" />
                   Serial Lifecycle: {selectedSerialDetail.serialNumber}
                 </div>
-                <button className="btn btn-ghost btn-sm" onClick={() => setSelectedSerialDetail(null)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelectedSerialDetail(null)}>
                   <X size={16} />
                 </button>
               </div>
-              <div className="modal-body" style={{ fontSize: '0.875rem', lineHeight: '1.6' }}>
-                <div style={{ background: 'var(--bg-card-muted)', padding: '12px', borderRadius: 'var(--radius-md)', marginBottom: '1rem' }}>
-                  <div><strong>Product:</strong> {products.find(p => p.id === selectedSerialDetail.productId)?.name || 'Serialized Product'}</div>
+              <div className="modal-body" style={{ fontSize: '0.85rem', lineHeight: 1.6 }}>
+                <div style={{ background: 'var(--bg-card-muted)', padding: '12px', borderRadius: '10px', marginBottom: '0.85rem' }}>
+                  <div><strong>Product:</strong> {products.find((p) => p.id === selectedSerialDetail.productId)?.name || 'Serialized Product'}</div>
                   <div><strong>Status:</strong> <span className={`badge ${selectedSerialDetail.status === 'AVAILABLE' ? 'badge-success' : 'badge-info'}`}>{selectedSerialDetail.status}</span></div>
-                  <div><strong>Purchase Cost:</strong> ৳{selectedSerialDetail.purchaseCost.toLocaleString()}</div>
                   <div><strong>Purchase Date:</strong> {selectedSerialDetail.purchaseDate}</div>
-                  <div><strong>Supplier:</strong> {suppliers.find(s => s.id === selectedSerialDetail.supplierId)?.name || 'Direct'}</div>
+                  <div><strong>Supplier:</strong> {suppliers.find((s) => s.id === selectedSerialDetail.supplierId)?.name || 'Direct'}</div>
                 </div>
 
                 {selectedSerialDetail.status === 'SOLD' ? (
-                  <div style={{ borderLeft: '3px solid var(--brand-primary)', paddingLeft: '12px', marginTop: '0.75rem' }}>
-                    <div style={{ fontWeight: 'bold', color: 'var(--brand-primary)' }}>Sale & Warranty Information</div>
+                  <div style={{ borderLeft: '3px solid #008CFF', paddingLeft: '12px' }}>
+                    <div style={{ fontWeight: 700, color: '#008CFF' }}>Sale &amp; Warranty Details</div>
                     <div><strong>Invoice No:</strong> {selectedSerialDetail.saleInvoiceId}</div>
-                    <div><strong>Customer:</strong> {customers.find(c => c.id === selectedSerialDetail.customerId)?.name || 'Retail Client'}</div>
+                    <div><strong>Customer:</strong> {customers.find((c) => c.id === selectedSerialDetail.customerId)?.name || 'Retail Client'}</div>
                     <div><strong>Sale Date:</strong> {selectedSerialDetail.saleDate}</div>
                     <div><strong>Warranty Valid Until:</strong> {selectedSerialDetail.warrantyEndDate || 'N/A'}</div>
-                    {selectedSerialDetail.emiAccountId && (
-                      <div style={{ color: '#f59e0b', fontWeight: 'bold', marginTop: '4px' }}>
-                        Linked to Active EMI Account
-                      </div>
-                    )}
                   </div>
                 ) : (
                   <div style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <CheckCircle2 size={16} /> Ready for sale in showroom. Not yet sold.
+                    <CheckCircle2 size={16} /> Available in stock.
                   </div>
                 )}
               </div>
               <div className="modal-footer">
-                <button className="btn btn-secondary btn-sm" onClick={() => setSelectedSerialDetail(null)}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedSerialDetail(null)}>
                   Close
                 </button>
               </div>

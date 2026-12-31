@@ -28,10 +28,10 @@
   --radius-full: 9999px;
 
   /* Spacing */
-  --sidebar-width: 270px;
-  --sidebar-collapsed-width: 78px;
-  --header-height: 64px;
-  --header-height-mobile: 56px;
+  --sidebar-width: 238px;
+  --sidebar-collapsed-width: 64px;
+  --header-height: 54px;
+  --header-height-mobile: 52px;
   --mobile-bottom-nav-height: 60px;
   --touch-target-min: 44px;
 
@@ -42,43 +42,43 @@
   --safe-area-right: env(safe-area-inset-right, 0px);
 }
 
-/* Light Theme (Default Futuristic Storefront Palette) */
+/* Light Theme (Official NEED ELECTRO Corporate Light Palette) */
 :root, [data-theme='light'] {
   color-scheme: light;
   --brand-primary: #008CFF;
   --brand-primary-hover: #0070cc;
   --brand-navy: #002B5B;
-  --brand-soft-blue: #EAF4FF;
+  --brand-soft-blue: #EFF7FF;
 
-  --bg-app: #FFFFFF;
-  --bg-secondary: #F4F6F8;
+  --bg-app: #F4F6F8;
+  --bg-secondary: #EEF2F6;
   --bg-card: #FFFFFF;
   --bg-card-hover: #F8FAFC;
-  --bg-card-muted: #EAF4FF;
+  --bg-card-muted: #F4F6F8;
   --bg-sidebar: #FFFFFF;
-  --bg-header: rgba(255, 255, 255, 0.95);
+  --bg-header: rgba(255, 255, 255, 0.96);
   --bg-modal: #FFFFFF;
   --bg-input: #F4F6F8;
   --bg-input-focus: #FFFFFF;
-  --bg-active: rgba(0, 140, 255, 0.08);
-  --bg-hover: rgba(0, 140, 255, 0.04);
+  --bg-active: rgba(0, 140, 255, 0.10);
+  --bg-hover: rgba(0, 43, 91, 0.04);
 
   --border-color: #E2E8F0;
   --border-focus: #008CFF;
-  --border-subtle: #EDF2F7;
+  --border-subtle: #EEF2F6;
 
   --text-primary: #002B5B;
-  --text-secondary: #334155;
+  --text-secondary: #475569;
   --text-muted: #64748B;
   --text-inverse: #FFFFFF;
 
-  --shadow-sm: 0 1px 3px 0 rgba(0, 43, 91, 0.05);
-  --shadow-md: 0 4px 14px -2px rgba(0, 43, 91, 0.08), 0 2px 6px -1px rgba(0, 43, 91, 0.04);
-  --shadow-lg: 0 12px 30px -4px rgba(0, 43, 91, 0.12), 0 4px 12px -2px rgba(0, 43, 91, 0.06);
-  --shadow-glow: 0 0 24px rgba(0, 140, 255, 0.18);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 43, 91, 0.04);
+  --shadow-md: 0 4px 12px -2px rgba(0, 43, 91, 0.07), 0 2px 4px -1px rgba(0, 43, 91, 0.03);
+  --shadow-lg: 0 12px 28px -4px rgba(0, 43, 91, 0.11), 0 4px 10px -2px rgba(0, 43, 91, 0.05);
+  --shadow-glow: 0 0 20px rgba(0, 140, 255, 0.16);
 
-  --glass-bg: rgba(255, 255, 255, 0.85);
-  --glass-border: rgba(226, 232, 240, 0.8);
+  --glass-bg: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(226, 232, 240, 0.85);
 }
 
 /* Dark Theme (Optional Admin / Override) */

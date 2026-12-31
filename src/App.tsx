@@ -122,6 +122,24 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
 
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return localStorage.getItem('ne_erp_sidebar_collapsed_v2') === 'true';
+      } catch {}
+    }
+    return false;
+  });
+
+  const handleToggleSidebarCollapse = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('ne_erp_sidebar_collapsed_v2', String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Sync active module and URL when authenticated so refresh always lands on exact same page
   useEffect(() => {
@@ -545,7 +563,7 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
   };
 
 
-  const isCompactMobileRoute = activeModule === 'dashboard' || activeModule === 'pos' || activeModule === 'products';
+  const isCompactMobileRoute = activeModule === 'pos' || activeModule === 'products';
 
   return (
     <>
@@ -556,6 +574,8 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
         setActiveModule={handleNavigate}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={handleToggleSidebarCollapse}
       />
 
       {/* Main Viewport */}
@@ -564,6 +584,8 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
           onOpenSearch={() => setIsSearchOpen(true)}
           onNavigateToModule={handleNavigate}
           toggleSidebar={() => setIsSidebarOpen(prev => !prev)}
+          isSidebarCollapsed={isSidebarCollapsed}
+          onToggleSidebarCollapse={handleToggleSidebarCollapse}
           onViewLanding={() => setShowLanding(true)}
         />
 
@@ -590,19 +612,20 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
       {/* Lock Screen Security Overlay */}
       {isLocked && <LockScreenModal />}
 
-      {/* Mobile Bottom Quick Navigation Dock (<= 768px) — Strictly Permission-Filtered & Role-Adaptive */}
+      {/* Mobile Bottom Quick Navigation Dock (<= 768px) — Home, POS, Products, Orders, More (RBAC-Filtered) */}
       <nav className="mobile-bottom-nav no-print" aria-label="ERP Quick Navigation">
         {[
           { id: 'dashboard', label: 'Home', icon: LayoutDashboard, highlight: false },
           { id: 'pos', label: 'POS', icon: ShoppingCart, highlight: true },
-          { id: 'website_orders', label: 'Orders', icon: ShoppingBag, highlight: false },
           { id: 'products', label: 'Products', icon: PackageSearch, highlight: false },
+          { id: 'sales', label: 'Orders', icon: ReceiptText, highlight: false },
+          { id: 'website_orders', label: 'Orders', icon: ShoppingBag, highlight: false },
           { id: 'inventory', label: 'Stock', icon: Boxes, highlight: false },
-          { id: 'sales', label: 'Sales', icon: ReceiptText, highlight: false },
           { id: 'service', label: 'Service', icon: Wrench, highlight: false },
           { id: 'accounting', label: 'Accounts', icon: PieChart, highlight: false },
         ]
           .filter((item) => hasPermission(item.id))
+          .filter((item, idx, arr) => arr.findIndex((x) => x.label === item.label) === idx)
           .slice(0, 4)
           .map((item) => {
             const Icon = item.icon;
@@ -614,19 +637,19 @@ const MainAppLayout: React.FC<MainAppLayoutProps> = ({ initialMode }) => {
                 onClick={() => handleNavigate(item.id)}
                 title={item.label}
               >
-                <Icon size={item.highlight ? 20 : 18} />
+                <Icon size={item.highlight ? 19 : 18} />
                 <span>{item.label}</span>
               </button>
             );
           })}
         <button
           type="button"
-          className={`mobile-bottom-nav-item`}
+          className={`mobile-bottom-nav-item ${isSidebarOpen ? 'active' : ''}`}
           onClick={() => setIsSidebarOpen(true)}
           title="All Authorized Modules"
         >
           <Menu size={18} />
-          <span>Menu</span>
+          <span>More</span>
         </button>
       </nav>
     </div>
